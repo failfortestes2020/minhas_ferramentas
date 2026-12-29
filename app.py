@@ -437,7 +437,7 @@ IMAGE_MAX_PIXELS = 45_000_000
 Image.MAX_IMAGE_PIXELS = IMAGE_MAX_PIXELS
 
 
-def _image_process(upload, target: str, scale: int, quality: int, mode: str) -> tuple[str, bytes]:
+def _image_process(upload, target: str, quality: int) -> tuple[str, bytes]:
     if not upload.filename or Path(upload.filename).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".avif"}:
         raise ValueError("Selecione um arquivo de imagem válido.")
     raw = upload.read(35 * 1024 * 1024 + 1)
@@ -455,10 +455,6 @@ def _image_process(upload, target: str, scale: int, quality: int, mode: str) -> 
             image = image.copy()
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError("Imagem inválida ou formato não suportado.") from exc
-    if mode == "upscale":
-        if image.width * image.height * scale * scale > IMAGE_MAX_PIXELS:
-            raise ValueError("Ampliação excede o limite de 45 megapixels.")
-        image = image.resize((image.width * scale, image.height * scale), Image.Resampling.LANCZOS)
     fmt = IMAGE_FORMATS[target]
     if fmt == "JPEG":
         if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
@@ -488,24 +484,22 @@ def _image_process(upload, target: str, scale: int, quality: int, mode: str) -> 
 
 @app.post("/api/images/process")
 def process_images():
-    mode = request.form.get("mode", "convert")
     target = request.form.get("format", "png").lower()
     files = request.files.getlist("images")
-    if mode not in ("convert", "upscale") or target not in IMAGE_FORMATS:
+    if target not in IMAGE_FORMATS:
         return jsonify(error="Opção de processamento inválida."), 400
     if not files or len(files) > 30:
         return jsonify(error="Envie entre 1 e 30 imagens."), 400
     try:
-        scale = int(request.form.get("scale", "2"))
         quality = int(request.form.get("quality", "90"))
     except ValueError:
         return jsonify(error="Parâmetros inválidos."), 400
-    if scale not in (2, 3, 4) or not 50 <= quality <= 100:
-        return jsonify(error="Escala ou qualidade inválida."), 400
+    if not 50 <= quality <= 100:
+        return jsonify(error="Qualidade inválida."), 400
     results, failures = [], []
     for upload in files:
         try:
-            results.append(_image_process(upload, target, scale, quality, mode))
+            results.append(_image_process(upload, target, quality))
         except ValueError as exc:
             failures.append(f"{upload.filename}: {exc}")
     if not results:
