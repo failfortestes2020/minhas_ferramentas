@@ -6,9 +6,10 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+import re
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 from flask import Flask, jsonify, render_template, request, send_file
 from yt_dlp import YoutubeDL
@@ -48,9 +49,32 @@ def update_job(job_id: str, **changes: object) -> None:
         jobs[job_id].update(changes)
 
 
-def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str) -> None:
+def playlist_link(url: str) -> bool:
+    parsed = urlparse(url)
+    return bool(parse_qs(parsed.query).get("list")) or parsed.path.rstrip("/") == "/playlist"
+
+
+def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False) -> None:
     folder = DOWNLOADS / platform / job_id
     folder.mkdir(parents=True, exist_ok=True)
+    playlist_mode = platform == "youtube" and full_playlist
+    playlist_name = ""
+    if playlist_mode:
+        try:
+            with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True,
+                            "skip_download": True, "noplaylist": False,
+                            "socket_timeout": 20}) as probe:
+                info = probe.extract_info(url, download=False)
+            if not info or info.get("_type") != "playlist":
+                raise RuntimeError("O link não retornou uma playlist válida.")
+            playlist_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_",
+                                   info.get("title") or "Playlist sem nome").strip(" .")[:110] or "Playlist"
+            folder = folder / playlist_name
+            folder.mkdir(parents=True, exist_ok=True)
+            update_job(job_id, playlist_name=playlist_name)
+        except Exception as exc:
+            update_job(job_id, status="error", error="Não foi possível identificar a playlist: " + str(exc)[:300])
+            return
 
     def hook(data: dict) -> None:
         if data.get("status") == "downloading":
@@ -63,9 +87,9 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
 
     height = int(quality)
     options = {
-        "outtmpl": str(folder / "%(title).150B [%(id)s].%(ext)s"),
+        "outtmpl": str(folder / ("%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s" if playlist_mode else "%(title).150B [%(id)s].%(ext)s")),
         "restrictfilenames": True,
-        "noplaylist": True,
+        "noplaylist": not playlist_mode,
         "nooverwrites": True,
         "progress_hooks": [hook],
         "quiet": True,
@@ -74,7 +98,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         "fragment_retries": 3,
         "socket_timeout": 20,
         "max_filesize": 2 * 1024 * 1024 * 1024,
-        "ignoreerrors": False,
+        "ignoreerrors": playlist_mode,
     }
     if output_format == "mp3":
         options.update({
@@ -95,7 +119,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         files = [p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
         if not files:
             raise RuntimeError("O download terminou, mas nenhum arquivo final foi encontrado.")
-        update_job(job_id, status="complete", progress=100, files=files)
+        update_job(job_id, status="complete", progress=100, files=sorted(files), playlist_name=playlist_name)
     except Exception as exc:
         update_job(job_id, status="error", error=str(exc)[:400])
 
@@ -207,15 +231,18 @@ def create_download():
     output_format = str(payload.get("format", "mp4")).lower()
     quality = str(payload.get("quality", "1080"))
     platform = str(payload.get("platform", "")).lower()
+    full_playlist = payload.get("full_playlist") is True
     if not allowed_url(url, platform):
         return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
     if output_format not in ("mp3", "mp4") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
         return jsonify(error="Formato ou qualidade inválidos."), 400
+    if full_playlist and (platform != "youtube" or not playlist_link(url)):
+        return jsonify(error="Para baixar uma playlist, informe um link do YouTube com identificador de playlist."), 400
     job_id = uuid.uuid4().hex
     update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": ""}
     with lock:
         jobs[job_id] = update_job_initial
-    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform), daemon=True).start()
+    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist), daemon=True).start()
     return jsonify(id=job_id), 202
 
 
