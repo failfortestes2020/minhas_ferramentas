@@ -100,11 +100,10 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         "max_filesize": 2 * 1024 * 1024 * 1024,
         "ignoreerrors": playlist_mode,
     }
-    if output_format == "mp3":
-        options.update({
-            "format": "bestaudio/best",
-            "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}],
-        })
+    if output_format in ("mp3", "original"):
+        options.update({"format": "bestaudio/best"})
+        if output_format == "mp3":
+            options["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}]
     else:
         options.update({
             "format": f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
@@ -234,7 +233,7 @@ def create_download():
     full_playlist = payload.get("full_playlist") is True
     if not allowed_url(url, platform):
         return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
-    if output_format not in ("mp3", "mp4") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
+    if output_format not in ("mp3", "mp4", "original") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
         return jsonify(error="Formato ou qualidade inválidos."), 400
     if full_playlist and (platform != "youtube" or not playlist_link(url)):
         return jsonify(error="Para baixar uma playlist, informe um link do YouTube com identificador de playlist."), 400
