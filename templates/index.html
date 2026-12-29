@@ -37,7 +37,9 @@ const platforms={
  tiktok:{title:'TikTok',desc:'Salve vídeos públicos do TikTok em MP4 ou MP3.',placeholder:'https://www.tiktok.com/@usuario/video/...'},
  twitter:{title:'X / Twitter',desc:'Baixe vídeos de posts públicos do X/Twitter em MP4 ou MP3.',placeholder:'https://x.com/usuario/status/...'}
 };
-let platform=null,polling=null;\nconst modal=el('download-modal'),modalContent=el('modal-content');\nconst originalDownloader=el('downloader');modalContent.append(originalDownloader);originalDownloader.hidden=true;
+let platform=null,polling=null;
+const modal=el('download-modal'),modalContent=el('modal-content');
+const originalDownloader=el('downloader');modalContent.append(originalDownloader);originalDownloader.hidden=true;
 function showCatalog(){modal.hidden=true;el('downloader').hidden=true;el('catalog').hidden=false;el('audio-editor').hidden=true;el('nav-download').classList.add('active');el('nav-mp3').classList.remove('active');platform=null;clearInterval(polling)}
 function showPlatform(key){platform=key;const p=platforms[key];el('catalog').hidden=false;el('downloader').hidden=false;modal.hidden=false;el('platform-kicker').textContent='Download / '+p.title;el('platform-title').textContent=p.title;el('platform-desc').textContent=p.desc;el('url').value='';el('url').placeholder=p.placeholder;el('status').classList.remove('visible');el('submit').disabled=false;el('format').value='mp4';el('quality').disabled=false;clearInterval(polling)}
 document.querySelectorAll('[data-platform]').forEach(btn=>btn.addEventListener('click',()=>showPlatform(btn.dataset.platform)));
