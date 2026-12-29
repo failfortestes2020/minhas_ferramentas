@@ -266,8 +266,15 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             for item in items:
                 if item["status"] != "complete":
                     item["status"] = "skipped"
-            update_job(job_id, completed=len(files))
-        event(f"Concluído: {len(files)} arquivo(s) salvo(s).", "complete")
+            succeeded = sum(item["status"] == "complete" for item in items)
+            failed = [item for item in items if item["status"] == "skipped"]
+            update_job(job_id, completed=succeeded, failed_ids=[item["id"] for item in failed])
+            if failed:
+                event(f"{succeeded}/{len(items)} arquivos concluídos; {len(failed)} falharam. Use 'Tentar novamente os que falharam'.", "partial")
+            else:
+                event(f"Concluído: {succeeded} arquivo(s) salvo(s).", "complete")
+        else:
+            event(f"Concluído: {len(files)} arquivo(s) salvo(s).", "complete")
         update_job(job_id, progress=100, files=files, playlist_name=playlist_name)
     except Exception as exc:
         event("Erro: " + str(exc)[:350], "error")
@@ -423,11 +430,38 @@ def create_download():
         if not full_playlist or not captured or captured["url"] != url or selected_ids is None or not set(selected_ids).issubset({x["id"] for x in captured["items"]}):
             return jsonify(error="A seleção não corresponde à captura do navegador."), 400
     job_id = uuid.uuid4().hex
-    update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": "", "events": [], "items": [], "activity": "Na fila", "total": 0, "completed": 0}
+    update_job_initial = {"url": url, "format": output_format, "quality": quality, "full_playlist": full_playlist, "capture_token": capture_token, "selected_ids": selected_ids, "id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": "", "events": [], "items": [], "activity": "Na fila", "total": 0, "completed": 0}
     with lock:
         jobs[job_id] = update_job_initial
     threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist, selected_ids, capture_token), daemon=True).start()
     return jsonify(id=job_id), 202
+
+
+@app.post("/api/download/<job_id>/retry")
+def retry_failed_downloads(job_id: str):
+    with lock:
+        previous = jobs.get(job_id)
+        if not previous:
+            return jsonify(error="Tarefa não encontrada."), 404
+        if previous.get("status") != "partial" or not previous.get("failed_ids"):
+            return jsonify(error="Esta tarefa não possui downloads pendentes de nova tentativa."), 400
+        ids = list(previous["failed_ids"])
+        url = previous["url"]
+        platform = previous["platform"]
+        output_format = previous["format"]
+        quality = previous["quality"]
+        capture_token = previous.get("capture_token")
+        previous_items = [dict(item) for item in previous["items"] if item["id"] in ids]
+        playlist_name = previous.get("playlist_name", "")
+    retry_id = uuid.uuid4().hex
+    with lock:
+        jobs[retry_id] = {"id": retry_id, "url": url, "platform": platform, "format": output_format,
+                          "quality": quality, "full_playlist": True, "selected_ids": ids,
+                          "capture_token": capture_token, "status": "queued", "progress": 0,
+                          "files": [], "error": "", "events": [], "items": [],
+                          "activity": "Repetindo arquivos que falharam", "total": 0, "completed": 0}
+    threading.Thread(target=run_download, args=(retry_id, url, output_format, quality, platform, True, ids, capture_token), daemon=True).start()
+    return jsonify(id=retry_id), 202
 
 
 @app.get("/api/download/<job_id>")
