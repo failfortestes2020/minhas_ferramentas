@@ -2,17 +2,21 @@
 from __future__ import annotations
 
 import threading
+import shutil
+import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_file
 from yt_dlp import YoutubeDL
 
 ROOT = Path(__file__).resolve().parent
 DOWNLOADS = ROOT / "downloads"
 DOWNLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
+app.config['MAX_CONTENT_LENGTH'] = 150 * 1024 * 1024
 jobs: dict[str, dict] = {}
 lock = threading.Lock()
 PLATFORM_HOSTS = {
@@ -93,6 +97,28 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         update_job(job_id, status="complete", progress=100, files=files)
     except Exception as exc:
         update_job(job_id, status="error", error=str(exc)[:400])
+
+
+@app.post("/api/audio/convert")
+def convert_audio():
+    """Convert a locally assembled WAV to MP3 with FFmpeg."""
+    if shutil.which("ffmpeg") is None:
+        return jsonify(error="FFmpeg não encontrado no PATH. Instale-o para exportar MP3."), 503
+    uploaded = request.files.get("audio")
+    if not uploaded or not uploaded.filename:
+        return jsonify(error="Envie um arquivo WAV para conversão."), 400
+    with tempfile.TemporaryDirectory(prefix="minhas-ferramentas-") as folder:
+        source = Path(folder) / "input.wav"
+        target = Path(folder) / "editado.mp3"
+        uploaded.save(source)
+        result = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
+             "-codec:a", "libmp3lame", "-b:a", "192k", str(target)],
+            capture_output=True, text=True, timeout=180, check=False,
+        )
+        if result.returncode != 0 or not target.exists():
+            return jsonify(error=(result.stderr or "Falha ao converter MP3.")[-350:]), 500
+        return send_file(target, mimetype="audio/mpeg", as_attachment=True, download_name="audio-editado.mp3")
 
 
 @app.get("/")
