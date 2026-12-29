@@ -235,23 +235,30 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         if playlist_mode:
             def download_one(item: dict) -> None:
                 event("Iniciando vídeo " + str(item["index"]) + ": " + item["title"])
-                for attempt in range(2):
+                last_error = ""
+                for attempt in range(1, 5):
                     try:
+                        if attempt > 1:
+                            with lock:
+                                item["status"] = "pending"
+                                item["progress"] = 0
+                            event(f"Tentativa automática {attempt}/4: {item['title']}")
                         with YoutubeDL(options.copy()) as worker:
                             result = worker.download(["https://www.youtube.com/watch?v=" + item["id"]])
-                        if result != 0:
-                            raise RuntimeError("O yt-dlp não conseguiu concluir o arquivo.")
+                        if result != 0 or item["status"] != "complete":
+                            raise RuntimeError("O arquivo não foi confirmado como concluído.")
                         return
                     except Exception as exc:
-                        if attempt == 0:
-                            event("Falha ao baixar " + item["title"] + "; aguardando para tentar novamente.")
-                            time.sleep(8)
-                        else:
-                            with lock:
-                                item["status"] = "skipped"
-                            event("Falha definitiva em " + item["title"] + ": " + str(exc)[:180])
+                        last_error = str(exc)[:180]
+                        if attempt < 4:
+                            delay = min(30, 5 * (2 ** (attempt - 1)))
+                            event(f"Falha em {item['title']}; nova tentativa automática em {delay}s.")
+                            time.sleep(delay)
+                with lock:
+                    item["status"] = "skipped"
+                event("Falha após 4 tentativas em " + item["title"] + ": " + last_error)
 
-            # Conservative concurrency avoids stressing YouTube's media endpoints.
+            # Two simultaneous videos, each with its own automatic retries.
             with ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(download_one, item) for item in items]
                 for future in as_completed(futures):
@@ -270,7 +277,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             failed = [item for item in items if item["status"] == "skipped"]
             update_job(job_id, completed=succeeded, failed_ids=[item["id"] for item in failed])
             if failed:
-                event(f"{succeeded}/{len(items)} arquivos concluídos; {len(failed)} falharam. Use 'Tentar novamente os que falharam'.", "partial")
+                event(f"{succeeded}/{len(items)} arquivos concluídos; {len(failed)} não puderam ser baixados após 4 tentativas automáticas.", "partial")
             else:
                 event(f"Concluído: {succeeded} arquivo(s) salvo(s).", "complete")
         else:
