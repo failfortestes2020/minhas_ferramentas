@@ -7,8 +7,9 @@
 main{max-width:1120px;width:100%;padding:64px 40px;margin:0 auto}.eyebrow{color:#8ab6ff;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}h1{font-size:clamp(30px,4vw,44px);margin:9px 0}p{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;margin-top:36px}.social{background:linear-gradient(150deg,#1a2b44,#111b2b);border:1px solid var(--line);border-radius:20px;padding:30px 12px;cursor:pointer;text-align:center;color:var(--text);transition:transform .15s,border-color .15s}.social:hover,.social:focus-visible{transform:translateY(-4px);border-color:#729bff}.logo{height:65px;display:grid;place-items:center;margin-bottom:17px}.logo svg{width:52px;height:52px}.social strong{display:block;font-size:17px}.social small{color:var(--muted)}.youtube{color:#ff3838}.instagram{color:#e85cc4}.tiktok{color:#5fe5e3}.twitter{color:#e7f2ff}
 .panel{margin-top:30px;background:linear-gradient(145deg,#17263d,#101b2c);border:1px solid var(--line);border-radius:21px;padding:30px}.back{background:transparent;border:0;color:#9dc0ff;padding:0;cursor:pointer;font:inherit;margin-bottom:20px}label{display:block;font-weight:650;margin-bottom:8px}.field{width:100%;padding:15px;background:#0c1524;color:var(--text);border:1px solid #40516b;border-radius:11px;font:inherit}.field:focus{outline:2px solid var(--blue)}.options{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}.primary{background:var(--blue);border:0;border-radius:11px;color:white;padding:14px 23px;font:inherit;font-weight:700;cursor:pointer;margin-top:23px}.primary:disabled{opacity:.5;cursor:wait}.status{display:none;background:#0a1526;border:1px solid var(--line);padding:18px;border-radius:12px;margin-top:25px}.status.visible{display:block}.track{height:8px;background:#28374d;border-radius:20px;margin:12px 0;overflow:hidden}.bar{height:100%;width:0;background:var(--green);transition:width .2s}.small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.file{color:#b1f0db;overflow-wrap:anywhere}footer{margin-top:30px;font-size:13px;color:var(--muted)}[hidden]{display:none!important}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:15px}.brand{margin-bottom:12px}.coming{display:none}main{padding:30px 18px}.panel{padding:20px}.options{grid-template-columns:1fr}}
+.modal-overlay{position:fixed;inset:0;background:#030711c9;display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;backdrop-filter:blur(7px)}.modal-dialog{width:min(680px,100%);max-height:90vh;overflow:auto;background:#101b2d;border:1px solid #3a5073;border-radius:23px;padding:25px;box-shadow:0 30px 100px #000b;position:relative}.modal-close{position:absolute;top:15px;right:17px;border:0;background:#24354e;color:white;border-radius:9px;padding:8px 12px;cursor:pointer}.modal-dialog .panel{margin-top:15px;padding:20px}.modal-dialog h1{font-size:30px}.modal-dialog .back{display:none}.editor-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:15px 0}.editor-toolbar .primary{margin:0}.upload{display:inline-block;cursor:pointer}.tool{background:#263952;color:#e5f0ff;border:1px solid #49607c;border-radius:10px;padding:11px 14px;cursor:pointer;font:inherit}.tool:hover{background:#324967}.tool.danger{color:#ffadb4}.clips{display:grid;gap:9px;margin:18px 0}.clip{display:flex;align-items:center;gap:10px;background:#0d1829;border:1px solid #2a3c58;border-radius:12px;padding:10px}.clip.selected{border-color:#78a4ff}.clip-main{flex:1;min-width:0;cursor:pointer;text-align:left;border:0;background:none;color:#f1f6ff;font:inherit}.clip-main small{display:block;color:#9bacbf}.clip .tool{padding:7px 10px}#audio-wave{width:100%;height:140px;background:#0a1525;border:1px solid #314563;border-radius:12px;margin-top:15px;cursor:crosshair}#audio-inspector{border-top:1px solid var(--line);padding-top:12px}.export{display:flex;flex-wrap:wrap;gap:12px;align-items:end;border-top:1px solid var(--line);padding-top:22px}.export label{width:100%}.export select{flex:1;min-width:160px}.export .primary{margin:0}#audio-message{margin-top:12px}
 </style></head>
-<body><div class="layout"><aside><div class="brand">◈ Minhas Ferramentas</div><button id="nav-download" class="side-btn active" type="button">↓ Download</button><div class="coming">Outras categorias em breve</div></aside>
+<body><div class="layout"><aside><div class="brand">◈ Minhas Ferramentas</div><button id="nav-download" class="side-btn active" type="button">▣ Mídias</button><button id="nav-mp3" class="side-btn" type="button" style="margin-top:10px">♫ MP3 · Editor de áudio</button><div class="coming">Outras categorias em breve</div></aside>
 <main><section id="catalog"><div class="eyebrow">Central de ferramentas / Download</div><h1>Escolha uma plataforma</h1><p>Selecione uma rede social para abrir seu downloader dedicado.</p><div class="grid">
 <button class="social" data-platform="youtube" type="button"><span class="logo youtube"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.7V8.3l6.4 3.7-6.4 3.7Z"/></svg></span><strong>YouTube</strong><small>Vídeo e áudio</small></button>
 <button class="social" data-platform="instagram" type="button"><span class="logo instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.8" cy="6.4" r="1" fill="currentColor" stroke="none"/></svg></span><strong>Instagram</strong><small>Reels e posts públicos</small></button>
@@ -16,7 +17,18 @@ main{max-width:1120px;width:100%;padding:64px 40px;margin:0 auto}.eyebrow{color:
 <button class="social" data-platform="twitter" type="button"><span class="logo twitter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-5-7.5L5.4 22H2.2l7.3-8.5L1.7 2h6.5l4.5 6.8L18.9 2Zm-1.1 18h1.7L7.2 3.9H5.4L17.8 20Z"/></svg></span><strong>X / Twitter</strong><small>Vídeo e áudio</small></button>
 </div></section>
 <section id="downloader" hidden><button class="back" id="back" type="button">← Voltar às plataformas</button><div class="eyebrow" id="platform-kicker">Download</div><h1 id="platform-title"></h1><p id="platform-desc"></p><div class="panel"><form id="form"><label for="url">Link da publicação</label><input id="url" class="field" type="url" required><div class="options"><div><label for="format">Formato</label><select id="format" class="field"><option value="mp4">MP4 · Vídeo</option><option value="mp3">MP3 · Áudio</option></select></div><div><label for="quality">Qualidade máxima</label><select id="quality" class="field"><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p · 4K</option></select></div></div><button class="primary" id="submit" type="submit">Iniciar download</button></form><div id="status" class="status" role="status" aria-live="polite"><strong id="status-text"></strong><div class="track"><div class="bar" id="bar"></div></div><div class="small" id="detail"></div><div id="files"></div></div></div><footer>Os arquivos ficam em downloads/[plataforma]/[tarefa]/ no seu computador. Use apenas links públicos e conteúdo que você tem direito de salvar. Algumas publicações podem exigir autenticação.</footer></section>
+<section id="audio-editor" hidden>
+<div class="eyebrow">Ferramentas / MP3</div><h1>Estúdio de áudio</h1><p>Importe faixas, recorte trechos, divida, reordene e junte tudo em uma única janela. Exporte WAV ou MP3.</p>
+<div class="panel">
+<div class="editor-toolbar"><label class="primary upload" for="audio-files">＋ Importar áudios</label><input type="file" id="audio-files" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden><button class="tool" id="audio-play" type="button">▶ Ouvir montagem</button><button class="tool" id="audio-stop" type="button">■ Parar</button><button class="tool danger" id="audio-clear" type="button">Limpar</button></div>
+<div class="small" id="audio-summary">Nenhum áudio carregado.</div>
+<div id="audio-clips" class="clips"></div>
+<div id="audio-inspector" hidden><h3>Editar trecho selecionado</h3><div class="small" id="audio-selected"></div><canvas id="audio-wave" width="900" height="140" aria-label="Forma de onda do áudio"></canvas><div class="options"><div><label for="clip-start">Início (segundos)</label><input class="field" id="clip-start" type="number" min="0" step="0.01"></div><div><label for="clip-end">Fim (segundos)</label><input class="field" id="clip-end" type="number" min="0" step="0.01"></div></div><div class="editor-toolbar"><button class="tool" id="audio-apply" type="button">Aplicar corte</button><button class="tool" id="audio-preview" type="button">▶ Ouvir trecho</button><button class="tool" id="audio-split" type="button">✂ Dividir no meio</button><button class="tool" id="audio-duplicate" type="button">Duplicar trecho</button></div></div>
+<div class="export"><label for="audio-format">Exportar montagem</label><select class="field" id="audio-format"><option value="mp3">MP3 · 192 kbps (FFmpeg)</option><option value="wav">WAV · Sem compressão</option></select><button class="primary" id="audio-export" type="button">↓ Exportar áudio</button></div><div class="small" id="audio-message" role="status"></div>
+</div><footer>A edição ocorre localmente no navegador. A conversão MP3 usa o FFmpeg instalado no computador. Para faixas muito longas, o consumo de memória pode ser elevado.</footer>
+</section>
 </main></div>
+<div class="modal-overlay" id="download-modal" hidden><div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="platform-title"><button class="modal-close" id="modal-close" aria-label="Fechar" type="button">✕</button><div id="modal-content"></div></div></div>
 <script>
 const el=id=>document.getElementById(id);
 const platforms={
@@ -25,11 +37,11 @@ const platforms={
  tiktok:{title:'TikTok',desc:'Salve vídeos públicos do TikTok em MP4 ou MP3.',placeholder:'https://www.tiktok.com/@usuario/video/...'},
  twitter:{title:'X / Twitter',desc:'Baixe vídeos de posts públicos do X/Twitter em MP4 ou MP3.',placeholder:'https://x.com/usuario/status/...'}
 };
-let platform=null,polling=null;
-function showCatalog(){el('catalog').hidden=false;el('downloader').hidden=true;platform=null;clearInterval(polling)}
-function showPlatform(key){platform=key;const p=platforms[key];el('catalog').hidden=true;el('downloader').hidden=false;el('platform-kicker').textContent='Download / '+p.title;el('platform-title').textContent=p.title;el('platform-desc').textContent=p.desc;el('url').value='';el('url').placeholder=p.placeholder;el('status').classList.remove('visible');el('submit').disabled=false;el('format').value='mp4';el('quality').disabled=false;clearInterval(polling)}
+let platform=null,polling=null;\nconst modal=el('download-modal'),modalContent=el('modal-content');\nconst originalDownloader=el('downloader');modalContent.append(originalDownloader);originalDownloader.hidden=true;
+function showCatalog(){modal.hidden=true;el('downloader').hidden=true;el('catalog').hidden=false;el('audio-editor').hidden=true;el('nav-download').classList.add('active');el('nav-mp3').classList.remove('active');platform=null;clearInterval(polling)}
+function showPlatform(key){platform=key;const p=platforms[key];el('catalog').hidden=false;el('downloader').hidden=false;modal.hidden=false;el('platform-kicker').textContent='Download / '+p.title;el('platform-title').textContent=p.title;el('platform-desc').textContent=p.desc;el('url').value='';el('url').placeholder=p.placeholder;el('status').classList.remove('visible');el('submit').disabled=false;el('format').value='mp4';el('quality').disabled=false;clearInterval(polling)}
 document.querySelectorAll('[data-platform]').forEach(btn=>btn.addEventListener('click',()=>showPlatform(btn.dataset.platform)));
-el('nav-download').addEventListener('click',showCatalog);el('back').addEventListener('click',showCatalog);
+el('nav-download').addEventListener('click',showCatalog);el('back').addEventListener('click',showCatalog);el('modal-close').addEventListener('click',showCatalog);modal.addEventListener('click',e=>{if(e.target===modal)showCatalog()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)showCatalog()});el('nav-mp3').addEventListener('click',()=>{showCatalog();el('catalog').hidden=true;el('audio-editor').hidden=false;el('nav-download').classList.remove('active');el('nav-mp3').classList.add('active')});
 el('format').addEventListener('change',()=>el('quality').disabled=el('format').value==='mp3');
 el('form').addEventListener('submit',async e=>{
  e.preventDefault();const selectedPlatform=platform;clearInterval(polling);el('submit').disabled=true;el('status').classList.add('visible');el('status-text').textContent='Iniciando...';el('detail').textContent='';el('files').replaceChildren();el('bar').style.width='0%';
@@ -51,4 +63,74 @@ el('form').addEventListener('submit',async e=>{
   };await check();if(el('submit').disabled)polling=setInterval(check,1200);
  }catch(err){el('submit').disabled=false;el('status-text').textContent='Erro';el('detail').textContent=err.message}
 });
+
+const audioState={ctx:null,clips:[],selected:-1,playing:[]};
+function getCtx(){return audioState.ctx||(audioState.ctx=new (window.AudioContext||window.webkitAudioContext)())}
+function duration(c){return Math.max(0,c.end-c.start)}
+function audioMessage(s){el('audio-message').textContent=s}
+function stopAudio(){for(const source of audioState.playing){try{source.stop()}catch(e){}}audioState.playing=[]}
+function selectClip(index){audioState.selected=index;renderClips()}
+function renderClips(){
+ const list=el('audio-clips');list.replaceChildren();let total=0;
+ audioState.clips.forEach((clip,i)=>{
+  total+=duration(clip);const item=document.createElement('div');item.className='clip'+(i===audioState.selected?' selected':'');
+  const main=document.createElement('button');main.className='clip-main';main.type='button';main.textContent=(i+1)+'. '+clip.name;
+  const small=document.createElement('small');small.textContent=duration(clip).toFixed(2)+' s · '+clip.start.toFixed(2)+'–'+clip.end.toFixed(2)+' s';main.append(small);main.onclick=()=>selectClip(i);item.append(main);
+  for(const [symbol,delta] of [['↑',-1],['↓',1]]){const b=document.createElement('button');b.type='button';b.className='tool';b.textContent=symbol;b.disabled=i+delta<0||i+delta>=audioState.clips.length;b.onclick=()=>{const [m]=audioState.clips.splice(i,1);audioState.clips.splice(i+delta,0,m);audioState.selected=i+delta;renderClips()};item.append(b)}
+  const remove=document.createElement('button');remove.className='tool danger';remove.type='button';remove.textContent='✕';remove.onclick=()=>{audioState.clips.splice(i,1);audioState.selected=Math.min(i,audioState.clips.length-1);renderClips()};item.append(remove);list.append(item);
+ });
+ el('audio-summary').textContent=audioState.clips.length+' trecho(s) · '+total.toFixed(2)+' segundos na montagem';
+ const c=audioState.clips[audioState.selected];el('audio-inspector').hidden=!c;
+ if(c){el('audio-selected').textContent=c.name+' · duração original: '+c.buffer.duration.toFixed(2)+' s';el('clip-start').value=c.start.toFixed(2);el('clip-end').value=c.end.toFixed(2);el('clip-start').max=c.buffer.duration;el('clip-end').max=c.buffer.duration;drawWave(c)}
+}
+function drawWave(c){
+ const canvas=el('audio-wave'),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#0a1525';ctx.fillRect(0,0,w,h);
+ const data=c.buffer.getChannelData(0),step=Math.max(1,Math.floor(data.length/w));ctx.fillStyle='#5ca5ff';
+ for(let x=0;x<w;x++){let peak=0;const from=x*step;for(let j=from;j<Math.min(from+step,data.length);j+=Math.max(1,Math.floor(step/25)))peak=Math.max(peak,Math.abs(data[j]));const amp=peak*(h*.45);ctx.fillRect(x,h/2-amp,1,Math.max(1,amp*2))}
+ const left=c.start/c.buffer.duration*w,right=c.end/c.buffer.duration*w;ctx.fillStyle='#09101ba8';ctx.fillRect(0,0,left,h);ctx.fillRect(right,0,w-right,h);
+ ctx.strokeStyle='#40e3b7';ctx.lineWidth=2;ctx.strokeRect(left,1,Math.max(1,right-left),h-2)
+}
+el('audio-files').addEventListener('change',async e=>{
+ const files=Array.from(e.target.files);audioMessage('Importando '+files.length+' arquivo(s)...');
+ for(const file of files){try{const bytes=await file.arrayBuffer();const buffer=await getCtx().decodeAudioData(bytes);audioState.clips.push({name:file.name,buffer,start:0,end:buffer.duration})}catch(err){audioMessage('Não foi possível abrir '+file.name+': '+err.message)}}
+ audioState.selected=audioState.clips.length?audioState.clips.length-1:-1;renderClips();if(audioState.clips.length)audioMessage('Áudios importados. Selecione um trecho para editar.');e.target.value=''
+});
+el('audio-apply').onclick=()=>{const c=audioState.clips[audioState.selected];if(!c)return;const a=Number(el('clip-start').value),b=Number(el('clip-end').value);if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b>c.buffer.duration||b-a<.01){audioMessage('Informe um intervalo válido com pelo menos 0,01 segundo.');return}c.start=a;c.end=b;renderClips();audioMessage('Corte aplicado.')};
+el('audio-split').onclick=()=>{const i=audioState.selected,c=audioState.clips[i];if(!c||duration(c)<.02)return;const mid=(c.start+c.end)/2;audioState.clips.splice(i,1,{...c,end:mid},{...c,start:mid});audioState.selected=i+1;renderClips()};
+el('audio-duplicate').onclick=()=>{const i=audioState.selected;if(i<0)return;audioState.clips.splice(i+1,0,{...audioState.clips[i]});audioState.selected=i+1;renderClips()};
+el('audio-wave').addEventListener('click',e=>{const c=audioState.clips[audioState.selected];if(!c)return;const rect=e.currentTarget.getBoundingClientRect(),pos=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*c.buffer.duration;el('clip-end').value=Math.max(c.start+.01,Math.min(c.buffer.duration,pos)).toFixed(2);audioMessage('Posição marcada como fim do corte. Clique em Aplicar corte.')});
+async function playClips(clips){stopAudio();const ctx=getCtx();await ctx.resume();let when=ctx.currentTime+.05;for(const c of clips){const src=ctx.createBufferSource();src.buffer=c.buffer;src.connect(ctx.destination);src.start(when,c.start,duration(c));audioState.playing.push(src);when+=duration(c)}}
+el('audio-preview').onclick=()=>{const c=audioState.clips[audioState.selected];if(c)playClips([c])};
+el('audio-play').onclick=()=>{if(audioState.clips.length)playClips(audioState.clips)};
+el('audio-stop').onclick=stopAudio;
+el('audio-clear').onclick=()=>{stopAudio();audioState.clips=[];audioState.selected=-1;renderClips();audioMessage('Montagem limpa.')};
+function wavBlob(buffer){
+ const channels=buffer.numberOfChannels,rate=buffer.sampleRate,frames=buffer.length,bytes=44+frames*channels*2,arr=new ArrayBuffer(bytes),view=new DataView(arr);
+ function str(off,s){for(let i=0;i<s.length;i++)view.setUint8(off+i,s.charCodeAt(i))}
+ str(0,'RIFF');view.setUint32(4,bytes-8,true);str(8,'WAVE');str(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);str(36,'data');view.setUint32(40,bytes-44,true);
+ const arrays=Array.from({length:channels},(_,i)=>buffer.getChannelData(i));let off=44;
+ for(let i=0;i<frames;i++)for(let ch=0;ch<channels;ch++){const sample=Math.max(-1,Math.min(1,arrays[ch][i]));view.setInt16(off,sample<0?sample*32768:sample*32767,true);off+=2}
+ return new Blob([arr],{type:'audio/wav'})
+}
+async function renderAudio(){
+ const clips=audioState.clips,rate=44100,channels=2,totalFrames=clips.reduce((sum,c)=>sum+Math.ceil(duration(c)*rate),0);
+ if(!totalFrames)throw Error('Importe pelo menos um áudio.');
+ if(totalFrames>rate*60*45)throw Error('Limite de 45 minutos por exportação nesta versão.');
+ const offline=new OfflineAudioContext(channels,totalFrames,rate);let cursor=0;
+ for(const c of clips){const src=offline.createBufferSource();src.buffer=c.buffer;src.connect(offline.destination);src.start(cursor/rate,c.start,duration(c));cursor+=Math.ceil(duration(c)*rate)}
+ return wavBlob(await offline.startRendering())
+}
+el('audio-export').onclick=async()=>{
+ const button=el('audio-export');button.disabled=true;audioMessage('Montando áudio...');try{
+  let blob=await renderAudio(),ext='wav';
+  if(el('audio-format').value==='mp3'){
+   audioMessage('Convertendo para MP3 com FFmpeg...');const form=new FormData();form.append('audio',blob,'montagem.wav');
+   const response=await fetch('/api/audio/convert',{method:'POST',body:form});
+   if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'Falha na conversão MP3')}
+   blob=await response.blob();ext='mp3'
+  }
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='montagem.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);audioMessage('Exportação concluída: montagem.'+ext)
+ }catch(err){audioMessage('Erro: '+err.message)}finally{button.disabled=false}
+};
+renderClips();
 </script></body></html>
