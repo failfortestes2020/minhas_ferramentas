@@ -1,42 +1,54 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minhas Ferramentas</title>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minhas Ferramentas</title>
 <style>
-:root{color-scheme:dark;--bg:#090e19;--panel:#131e30;--line:#26364e;--text:#edf3ff;--muted:#9aaac2;--blue:#538dff;--green:#2dd4a7}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3050,var(--bg) 60%);font:15px/1.55 system-ui,Segoe UI,sans-serif;color:var(--text)}
-.layout{display:grid;grid-template-columns:245px 1fr;min-height:100vh}aside{border-right:1px solid var(--line);background:#0c1423;padding:27px 18px}aside h2{font-size:20px;margin:0 0 34px}.nav{padding:12px 15px;border-radius:12px;background:#1b2c47;color:#cfe0ff}.coming{padding:12px 15px;color:var(--muted)}main{max-width:1000px;width:100%;margin:0 auto;padding:65px 38px}.eyebrow{color:#7aafff;font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:12px}h1{font-size:clamp(28px,4vw,44px);margin:8px 0}p{color:var(--muted)}.panel{margin-top:36px;padding:30px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#17253b,#111b2c);box-shadow:0 18px 55px #0004}label{display:block;font-weight:650;margin:0 0 8px}.field{width:100%;padding:15px 17px;background:#0c1524;border:1px solid #3b4b64;border-radius:11px;color:var(--text);font:inherit}.field:focus{outline:2px solid #528fff}.options{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:23px}button{cursor:pointer;border:0;border-radius:11px;padding:15px 24px;background:var(--blue);color:white;font:inherit;font-weight:700;margin-top:25px}button:disabled{opacity:.55;cursor:wait}.status{margin-top:25px;border:1px solid var(--line);border-radius:12px;padding:18px;background:#0b1525;display:none}.status.visible{display:block}.track{height:8px;background:#26354b;border-radius:20px;overflow:hidden;margin:13px 0}.bar{height:100%;background:var(--green);width:0%;transition:width .2s}.small{font-size:13px;color:var(--muted)}.file{color:#b2e5d8;overflow-wrap:anywhere}footer{margin-top:30px;color:var(--muted);font-size:13px}@media(max-width:750px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:16px}aside h2{margin-bottom:12px}.coming{display:none}main{padding:30px 18px}.panel{padding:20px}.options{grid-template-columns:1fr}}
-</style>
-</head>
-<body><div class="layout"><aside><h2>◈ Minhas Ferramentas</h2><div class="nav">↓ Vídeos e áudio</div><div class="coming">Mais ferramentas em breve</div></aside>
-<main><div class="eyebrow">Ferramenta 01 · Mídia</div><h1>Baixar vídeos e áudio</h1><p>Salve vídeos públicos do YouTube, TikTok e X/Twitter em MP4 ou extraia o áudio em MP3.</p>
-<section class="panel"><form id="form"><label for="url">Link do vídeo</label><input class="field" id="url" type="url" placeholder="https://www.youtube.com/watch?v=..." required>
-<div class="options"><div><label for="format">Formato</label><select class="field" id="format"><option value="mp4">MP4 · Vídeo</option><option value="mp3">MP3 · Áudio</option></select></div><div><label for="quality">Qualidade máxima do vídeo</label><select class="field" id="quality"><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p (4K)</option></select></div></div>
-<button id="submit" type="submit">Iniciar download</button></form>
-<div id="status" class="status" role="status" aria-live="polite"><strong id="status-text">Preparando...</strong><div class="track"><div id="bar" class="bar"></div></div><div class="small" id="detail"></div><div id="files"></div></div>
-</section><footer>Arquivos salvos localmente em <strong>downloads/</strong>. Não baixe conteúdo protegido sem autorização. Alguns links podem exigir autenticação ou não estar disponíveis.</footer>
+:root{color-scheme:dark;--bg:#080e19;--panel:#152238;--line:#2a3a53;--text:#edf4ff;--muted:#9bacbf;--blue:#548cff;--green:#32d6ae}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -30%,#203553,#080e19 65%);color:var(--text);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}aside{background:#0c1422;border-right:1px solid var(--line);padding:26px 17px}.brand{font-weight:800;font-size:19px;margin-bottom:35px}.side-btn{width:100%;background:#1b2c46;border:1px solid #395275;border-radius:12px;color:#eaf3ff;text-align:left;padding:14px 17px;font-size:15px;cursor:pointer}.side-btn.active{box-shadow:inset 3px 0 var(--blue)}.coming{padding:18px;color:var(--muted);font-size:13px}
+main{max-width:1120px;width:100%;padding:64px 40px;margin:0 auto}.eyebrow{color:#8ab6ff;font-size:12px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}h1{font-size:clamp(30px,4vw,44px);margin:9px 0}p{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;margin-top:36px}.social{background:linear-gradient(150deg,#1a2b44,#111b2b);border:1px solid var(--line);border-radius:20px;padding:30px 12px;cursor:pointer;text-align:center;color:var(--text);transition:transform .15s,border-color .15s}.social:hover,.social:focus-visible{transform:translateY(-4px);border-color:#729bff}.logo{height:65px;display:grid;place-items:center;margin-bottom:17px}.logo svg{width:52px;height:52px}.social strong{display:block;font-size:17px}.social small{color:var(--muted)}.youtube{color:#ff3838}.instagram{color:#e85cc4}.tiktok{color:#5fe5e3}.twitter{color:#e7f2ff}
+.panel{margin-top:30px;background:linear-gradient(145deg,#17263d,#101b2c);border:1px solid var(--line);border-radius:21px;padding:30px}.back{background:transparent;border:0;color:#9dc0ff;padding:0;cursor:pointer;font:inherit;margin-bottom:20px}label{display:block;font-weight:650;margin-bottom:8px}.field{width:100%;padding:15px;background:#0c1524;color:var(--text);border:1px solid #40516b;border-radius:11px;font:inherit}.field:focus{outline:2px solid var(--blue)}.options{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}.primary{background:var(--blue);border:0;border-radius:11px;color:white;padding:14px 23px;font:inherit;font-weight:700;cursor:pointer;margin-top:23px}.primary:disabled{opacity:.5;cursor:wait}.status{display:none;background:#0a1526;border:1px solid var(--line);padding:18px;border-radius:12px;margin-top:25px}.status.visible{display:block}.track{height:8px;background:#28374d;border-radius:20px;margin:12px 0;overflow:hidden}.bar{height:100%;width:0;background:var(--green);transition:width .2s}.small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.file{color:#b1f0db;overflow-wrap:anywhere}footer{margin-top:30px;font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:15px}.brand{margin-bottom:12px}.coming{display:none}main{padding:30px 18px}.panel{padding:20px}.options{grid-template-columns:1fr}}
+</style></head>
+<body><div class="layout"><aside><div class="brand">◈ Minhas Ferramentas</div><button id="nav-download" class="side-btn active" type="button">↓ Download</button><div class="coming">Outras categorias em breve</div></aside>
+<main><section id="catalog"><div class="eyebrow">Central de ferramentas / Download</div><h1>Escolha uma plataforma</h1><p>Selecione uma rede social para abrir seu downloader dedicado.</p><div class="grid">
+<button class="social" data-platform="youtube" type="button"><span class="logo youtube"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.7V8.3l6.4 3.7-6.4 3.7Z"/></svg></span><strong>YouTube</strong><small>Vídeo e áudio</small></button>
+<button class="social" data-platform="instagram" type="button"><span class="logo instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.8" cy="6.4" r="1" fill="currentColor" stroke="none"/></svg></span><strong>Instagram</strong><small>Reels e posts públicos</small></button>
+<button class="social" data-platform="tiktok" type="button"><span class="logo tiktok"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 2c.2 2.3 1.7 4.1 4.1 4.3v3.5a9.1 9.1 0 0 1-4.1-1.1v6.8a7.1 7.1 0 1 1-7.1-7.1h.8V12a3.7 3.7 0 1 0 2.8 3.6V2h3.5Z"/></svg></span><strong>TikTok</strong><small>Vídeo e áudio</small></button>
+<button class="social" data-platform="twitter" type="button"><span class="logo twitter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-5-7.5L5.4 22H2.2l7.3-8.5L1.7 2h6.5l4.5 6.8L18.9 2Zm-1.1 18h1.7L7.2 3.9H5.4L17.8 20Z"/></svg></span><strong>X / Twitter</strong><small>Vídeo e áudio</small></button>
+</div></section>
+<section id="downloader" hidden><button class="back" id="back" type="button">← Voltar às plataformas</button><div class="eyebrow" id="platform-kicker">Download</div><h1 id="platform-title"></h1><p id="platform-desc"></p><div class="panel"><form id="form"><label for="url">Link da publicação</label><input id="url" class="field" type="url" required><div class="options"><div><label for="format">Formato</label><select id="format" class="field"><option value="mp4">MP4 · Vídeo</option><option value="mp3">MP3 · Áudio</option></select></div><div><label for="quality">Qualidade máxima</label><select id="quality" class="field"><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p · 4K</option></select></div></div><button class="primary" id="submit" type="submit">Iniciar download</button></form><div id="status" class="status" role="status" aria-live="polite"><strong id="status-text"></strong><div class="track"><div class="bar" id="bar"></div></div><div class="small" id="detail"></div><div id="files"></div></div></div><footer>Os arquivos ficam em downloads/[plataforma]/[tarefa]/ no seu computador. Use apenas links públicos e conteúdo que você tem direito de salvar. Algumas publicações podem exigir autenticação.</footer></section>
 </main></div>
 <script>
-const el=id=>document.getElementById(id);let polling=null;
-el('format').addEventListener('change',()=>{el('quality').disabled=el('format').value==='mp3'});
+const el=id=>document.getElementById(id);
+const platforms={
+ youtube:{title:'YouTube',desc:'Baixe vídeos públicos em MP4 ou extraia áudio em MP3.',placeholder:'https://www.youtube.com/watch?v=...'},
+ instagram:{title:'Instagram',desc:'Baixe vídeos e Reels de publicações públicas. Conteúdo privado não é suportado.',placeholder:'https://www.instagram.com/reel/.../'},
+ tiktok:{title:'TikTok',desc:'Salve vídeos públicos do TikTok em MP4 ou MP3.',placeholder:'https://www.tiktok.com/@usuario/video/...'},
+ twitter:{title:'X / Twitter',desc:'Baixe vídeos de posts públicos do X/Twitter em MP4 ou MP3.',placeholder:'https://x.com/usuario/status/...'}
+};
+let platform=null,polling=null;
+function showCatalog(){el('catalog').hidden=false;el('downloader').hidden=true;platform=null;clearInterval(polling)}
+function showPlatform(key){platform=key;const p=platforms[key];el('catalog').hidden=true;el('downloader').hidden=false;el('platform-kicker').textContent='Download / '+p.title;el('platform-title').textContent=p.title;el('platform-desc').textContent=p.desc;el('url').value='';el('url').placeholder=p.placeholder;el('status').classList.remove('visible');el('submit').disabled=false;el('format').value='mp4';el('quality').disabled=false;clearInterval(polling)}
+document.querySelectorAll('[data-platform]').forEach(btn=>btn.addEventListener('click',()=>showPlatform(btn.dataset.platform)));
+el('nav-download').addEventListener('click',showCatalog);el('back').addEventListener('click',showCatalog);
+el('format').addEventListener('change',()=>el('quality').disabled=el('format').value==='mp3');
 el('form').addEventListener('submit',async e=>{
- e.preventDefault();clearInterval(polling);el('submit').disabled=true;el('status').classList.add('visible');el('status-text').textContent='Iniciando...';el('detail').textContent='';el('files').replaceChildren();el('bar').style.width='0%';
+ e.preventDefault();const selectedPlatform=platform;clearInterval(polling);el('submit').disabled=true;el('status').classList.add('visible');el('status-text').textContent='Iniciando...';el('detail').textContent='';el('files').replaceChildren();el('bar').style.width='0%';
  try{
-  const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:el('url').value,format:el('format').value,quality:el('quality').value})});
+  const response=await fetch('/api/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:el('url').value,platform:selectedPlatform,format:el('format').value,quality:el('quality').value})});
   const data=await response.json();if(!response.ok)throw Error(data.error||'Falha ao iniciar');
   const check=async()=>{
    try{
-    const r=await fetch('/api/download/'+data.id);const job=await r.json();if(!r.ok)throw Error(job.error||'Falha na consulta');
+    const response=await fetch('/api/download/'+data.id);const job=await response.json();if(!response.ok)throw Error(job.error||'Falha ao consultar');
+    if(platform!==selectedPlatform){clearInterval(polling);return}
     const labels={queued:'Na fila',downloading:'Baixando...',processing:'Processando mídia...',complete:'Concluído',error:'Erro'};
-    el('status-text').textContent=labels[job.status]||job.status;
-    el('bar').style.width=(job.progress||0)+'%';el('detail').textContent=job.error||((job.progress===null?'Progresso indisponível':(job.progress||0)+'%')+' · '+(job.speed||''));
+    el('status-text').textContent=labels[job.status]||job.status;el('bar').style.width=(job.progress||0)+'%';
+    el('detail').textContent=job.error||((job.progress===null?'Progresso indisponível':(job.progress||0)+'%')+' · '+(job.speed||''));
     if(job.status==='complete'||job.status==='error'){
      clearInterval(polling);el('submit').disabled=false;
-     for(const name of job.files||[]){const p=document.createElement('p');p.className='file';p.textContent='Arquivo: downloads/'+data.id+'/'+name;el('files').append(p)}
+     for(const name of job.files||[]){const p=document.createElement('p');p.className='file';p.textContent='Arquivo: downloads/'+selectedPlatform+'/'+data.id+'/'+name;el('files').append(p)}
     }
    }catch(err){clearInterval(polling);el('submit').disabled=false;el('status-text').textContent='Erro';el('detail').textContent=err.message}
-  };await check();polling=setInterval(check,1200);
+  };await check();if(el('submit').disabled)polling=setInterval(check,1200);
  }catch(err){el('submit').disabled=false;el('status-text').textContent='Erro';el('detail').textContent=err.message}
 });
 </script></body></html>
