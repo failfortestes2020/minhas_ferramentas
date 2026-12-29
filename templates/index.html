@@ -120,7 +120,7 @@ el('form').addEventListener('submit',async e=>{
     if(job.status==='complete'||job.status==='partial'||job.status==='error'){
      clearInterval(polling);el('submit').disabled=false;
      el('retry-failed').hidden=!(job.status==='partial'&&(job.failed_ids||[]).length);
-     el('retry-failed').onclick=async()=>{el('retry-failed').disabled=true;try{const response=await fetch('/api/download/'+data.id+'/retry',{method:'POST'});const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na tentativa');el('detail').textContent='Nova tarefa iniciada para '+job.failed_ids.length+' arquivo(s). Acompanhe pelo histórico do servidor.';el('retry-failed').hidden=true;}catch(err){el('detail').textContent=err.message;el('retry-failed').disabled=false}};
+     el('retry-failed').onclick=async()=>{el('retry-failed').disabled=true;try{const response=await fetch('/api/download/'+data.id+'/retry',{method:'POST'});const result=await response.json();if(!response.ok)throw Error(result.error||'Falha na tentativa');data.id=result.id;el('retry-failed').hidden=true;el('status-text').textContent='Repetindo arquivos que falharam...';el('bar').style.width='0%';el('files').replaceChildren();el('submit').disabled=true;await check();if(el('submit').disabled)polling=setInterval(check,1200);}catch(err){el('detail').textContent=err.message;el('retry-failed').disabled=false}};
      for(const name of job.files||[]){const p=document.createElement('p');p.className='file';p.textContent='Arquivo: downloads/'+selectedPlatform+'/'+data.id+'/'+(job.playlist_name?job.playlist_name+'/':'')+name;el('files').append(p)}
     }
    }catch(err){clearInterval(polling);el('submit').disabled=false;el('status-text').textContent='Erro';el('detail').textContent=err.message}
