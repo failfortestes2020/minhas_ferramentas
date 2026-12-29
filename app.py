@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -118,7 +119,7 @@ def convert_audio():
         )
         if result.returncode != 0 or not target.exists():
             return jsonify(error=(result.stderr or "Falha ao converter MP3.")[-350:]), 500
-        return send_file(target, mimetype="audio/mpeg", as_attachment=True, download_name="audio-editado.mp3")
+        return send_file(BytesIO(target.read_bytes()), mimetype="audio/mpeg", as_attachment=True, download_name="audio-editado.mp3")
 
 
 @app.post("/api/audio/from-video")
@@ -147,8 +148,13 @@ def audio_from_video():
             return jsonify(error="A conversão ultrapassou o tempo limite de 5 minutos."), 504
         if result.returncode != 0 or not target.exists():
             return jsonify(error=(result.stderr or "Não foi possível extrair o áudio.")[-350:]), 400
-        return send_file(target, mimetype="audio/mpeg", as_attachment=True,
+        return send_file(BytesIO(target.read_bytes()), mimetype="audio/mpeg", as_attachment=True,
                          download_name="audio-extraido.mp3")
+
+
+@app.errorhandler(413)
+def upload_too_large(error):
+    return jsonify(error="Arquivo muito grande. O limite atual é 150 MB."), 413
 
 
 @app.get("/")
