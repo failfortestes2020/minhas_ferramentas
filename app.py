@@ -20,6 +20,7 @@ DOWNLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 150 * 1024 * 1024
 jobs: dict[str, dict] = {}
+captured_playlists: dict[str, dict] = {}
 lock = threading.Lock()
 PLATFORM_HOSTS = {
     "youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"},
@@ -54,6 +55,46 @@ def playlist_link(url: str) -> bool:
     return bool(parse_qs(parsed.query).get("list")) or parsed.path.rstrip("/") == "/playlist"
 
 
+@app.post("/api/playlist/capture")
+def capture_playlist():
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url") or "").strip()
+    items = payload.get("items")
+    if not allowed_url(url, "youtube") or not playlist_link(url):
+        return jsonify(error="Link de playlist inválido."), 400
+    if not isinstance(items, list) or not 0 < len(items) <= 5000:
+        return jsonify(error="Nenhum vídeo válido foi capturado."), 400
+    cleaned, seen = [], set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        vid = str(item.get("id") or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid) or vid in seen:
+            continue
+        seen.add(vid)
+        cleaned.append({"id": vid, "title": str(item.get("title") or "Vídeo")[:250],
+                        "index": len(cleaned) + 1})
+    if not cleaned:
+        return jsonify(error="Nenhum vídeo válido foi capturado."), 400
+    token = uuid.uuid4().hex
+    data = {"title": str(payload.get("title") or "Mix capturado do navegador")[:150],
+            "mix": True, "items": cleaned, "url": url, "source": "browser"}
+    with lock:
+        captured_playlists[token] = data
+        if len(captured_playlists) > 30:
+            captured_playlists.pop(next(iter(captured_playlists)))
+    return jsonify(token=token, count=len(cleaned))
+
+
+@app.get("/api/playlist/capture/<token>")
+def get_captured_playlist(token: str):
+    with lock:
+        data = captured_playlists.get(token)
+    if not data:
+        return jsonify(error="Captura não encontrada. Capture novamente pelo navegador."), 404
+    return jsonify(data)
+
+
 def inspect_playlist(url: str) -> dict:
     mix = parse_qs(urlparse(url).query).get("list", [""])[0].startswith("RD")
     with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
@@ -84,7 +125,7 @@ def preview_playlist():
         return jsonify(error=str(exc)[:350]), 400
 
 
-def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False, selected_ids: list[str] | None = None) -> None:
+def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False, selected_ids: list[str] | None = None, capture_token: str | None = None) -> None:
     folder = DOWNLOADS / platform / job_id
     folder.mkdir(parents=True, exist_ok=True)
     playlist_mode = platform == "youtube" and full_playlist
@@ -104,7 +145,9 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
     try:
         if playlist_mode:
             event("Consultando o YouTube e identificando os vídeos da playlist...", "scanning")
-            info = inspect_playlist(url)
+            with lock:
+                captured = captured_playlists.get(capture_token) if capture_token else None
+            info = captured if captured and captured["url"] == url else inspect_playlist(url)
             playlist_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_",
                                    info.get("title") or "Playlist sem nome").strip(" .")[:110] or "Playlist"
             folder = folder / playlist_name
@@ -322,6 +365,7 @@ def create_download():
     platform = str(payload.get("platform", "")).lower()
     full_playlist = payload.get("full_playlist") is True
     selected_ids = payload.get("selected_ids")
+    capture_token = payload.get("capture_token")
     if not allowed_url(url, platform):
         return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
     if output_format not in ("mp3", "mp4", "original") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
@@ -330,11 +374,16 @@ def create_download():
         return jsonify(error="Para baixar uma playlist, informe um link do YouTube com identificador de playlist."), 400
     if selected_ids is not None and (not full_playlist or not isinstance(selected_ids, list) or not selected_ids or len(selected_ids) > 5000 or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", v) for v in selected_ids)):
         return jsonify(error="Seleção de vídeos inválida."), 400
+    if capture_token is not None:
+        with lock:
+            captured = captured_playlists.get(capture_token)
+        if not full_playlist or not captured or captured["url"] != url or selected_ids is None or not set(selected_ids).issubset({x["id"] for x in captured["items"]}):
+            return jsonify(error="A seleção não corresponde à captura do navegador."), 400
     job_id = uuid.uuid4().hex
     update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": "", "events": [], "items": [], "activity": "Na fila", "total": 0, "completed": 0}
     with lock:
         jobs[job_id] = update_job_initial
-    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist, selected_ids), daemon=True).start()
+    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist, selected_ids, capture_token), daemon=True).start()
     return jsonify(id=job_id), 202
 
 
