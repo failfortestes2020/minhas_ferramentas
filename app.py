@@ -58,6 +58,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
     folder = DOWNLOADS / platform / job_id
     folder.mkdir(parents=True, exist_ok=True)
     playlist_mode = platform == "youtube" and full_playlist
+    mix_mode = playlist_mode and (parse_qs(urlparse(url).query).get("list", [""])[0].startswith("RD"))
     playlist_name = ""
     items = []
 
@@ -75,6 +76,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             event("Consultando o YouTube e identificando os vídeos da playlist...", "scanning")
             with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
                             "skip_download": True, "noplaylist": False, "socket_timeout": 20,
+                            "playlistend": 30 if mix_mode else -1,
                             "ignoreerrors": True}) as probe:
                 info = probe.extract_info(url, download=False)
             if not info or info.get("_type") != "playlist":
@@ -93,6 +95,8 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             update_job(job_id, playlist_name=playlist_name, items=items, total=len(items),
                        completed=0, progress=0)
             event(f"Playlist identificada: {playlist_name} ({len(items)} vídeos).")
+            if mix_mode:
+                event("Mix/Rádio automático detectado: limitado aos primeiros 30 vídeos para evitar milhares de recomendações.")
         else:
             event("Preparando download individual...", "preparing")
 
@@ -141,6 +145,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             "outtmpl": str(folder / ("%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s" if playlist_mode else "%(title).150B [%(id)s].%(ext)s")),
             "restrictfilenames": True,
             "noplaylist": not playlist_mode,
+            "playlistend": 30 if mix_mode else -1,
             "nooverwrites": True,
             "progress_hooks": [hook],
             "postprocessor_hooks": [post_hook],
