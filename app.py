@@ -12,6 +12,8 @@ import re
 from io import BytesIO
 from functools import lru_cache
 import json
+import zipfile
+from PIL import Image, ImageOps, UnidentifiedImageError
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 from pathlib import Path
@@ -428,6 +430,109 @@ def identify_local_audio(path_string: str, mtime: float):
             title = stem
     return {"title": title, "artist": artist, "album": album,
             "identified": bool(album or artist)}
+
+
+IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "webp": "WEBP", "bmp": "BMP", "tiff": "TIFF", "gif": "GIF", "avif": "AVIF"}
+IMAGE_MAX_PIXELS = 45_000_000
+Image.MAX_IMAGE_PIXELS = IMAGE_MAX_PIXELS
+
+
+def _image_process(upload, target: str, scale: int, quality: int, mode: str) -> tuple[str, bytes]:
+    if not upload.filename or Path(upload.filename).suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif", ".avif"}:
+        raise ValueError("Selecione um arquivo de imagem válido.")
+    raw = upload.read(35 * 1024 * 1024 + 1)
+    if len(raw) > 35 * 1024 * 1024:
+        raise ValueError("A imagem excede 35 MB.")
+    try:
+        with Image.open(BytesIO(raw)) as original:
+            original.verify()
+        with Image.open(BytesIO(raw)) as original:
+            if original.width * original.height > IMAGE_MAX_PIXELS:
+                raise ValueError("Imagem grande demais para processar.")
+            image = ImageOps.exif_transpose(original)
+            image.seek(0)
+            image.load()
+            image = image.copy()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("Imagem inválida ou formato não suportado.") from exc
+    if mode == "upscale":
+        if image.width * image.height * scale * scale > IMAGE_MAX_PIXELS:
+            raise ValueError("Ampliação excede o limite de 45 megapixels.")
+        image = image.resize((image.width * scale, image.height * scale), Image.Resampling.LANCZOS)
+    fmt = IMAGE_FORMATS[target]
+    if fmt == "JPEG":
+        if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+            rgba = image.convert("RGBA")
+            background = Image.new("RGB", rgba.size, "#ffffff")
+            background.paste(rgba, mask=rgba.getchannel("A"))
+            image = background
+        else:
+            image = image.convert("RGB")
+    elif fmt in ("BMP",):
+        image = image.convert("RGB")
+    elif fmt in ("PNG", "WEBP", "TIFF", "AVIF") and image.mode not in ("RGB", "RGBA", "L", "LA"):
+        image = image.convert("RGBA")
+    elif fmt == "GIF":
+        image = image.convert("P", palette=Image.Palette.ADAPTIVE)
+    output = BytesIO()
+    kwargs = {"quality": quality} if fmt in ("JPEG", "WEBP", "AVIF") else {}
+    if fmt == "PNG":
+        kwargs["optimize"] = True
+    try:
+        image.save(output, format=fmt, **kwargs)
+    except (OSError, ValueError, KeyError) as exc:
+        raise ValueError("Este formato não está disponível nesta instalação do Pillow.") from exc
+    filename = re.sub(r"[^a-zA-Z0-9._-]", "_", Path(upload.filename).stem)[:90] or "imagem"
+    return filename + "." + target, output.getvalue()
+
+
+@app.post("/api/images/process")
+def process_images():
+    mode = request.form.get("mode", "convert")
+    target = request.form.get("format", "png").lower()
+    files = request.files.getlist("images")
+    if mode not in ("convert", "upscale") or target not in IMAGE_FORMATS:
+        return jsonify(error="Opção de processamento inválida."), 400
+    if not files or len(files) > 30:
+        return jsonify(error="Envie entre 1 e 30 imagens."), 400
+    try:
+        scale = int(request.form.get("scale", "2"))
+        quality = int(request.form.get("quality", "90"))
+    except ValueError:
+        return jsonify(error="Parâmetros inválidos."), 400
+    if scale not in (2, 3, 4) or not 50 <= quality <= 100:
+        return jsonify(error="Escala ou qualidade inválida."), 400
+    results, failures = [], []
+    for upload in files:
+        try:
+            results.append(_image_process(upload, target, scale, quality, mode))
+        except ValueError as exc:
+            failures.append(f"{upload.filename}: {exc}")
+    if not results:
+        return jsonify(error="; ".join(failures[:5]) or "Nenhuma imagem processada."), 400
+    if len(results) == 1 and len(files) == 1:
+        name, data = results[0]
+        response = send_file(BytesIO(data), as_attachment=True, download_name=name, mimetype="application/octet-stream")
+    else:
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            seen = set()
+            for name, data in results:
+                base = Path(name)
+                candidate = name
+                counter = 2
+                while candidate in seen:
+                    candidate = f"{base.stem}_{counter}{base.suffix}"
+                    counter += 1
+                seen.add(candidate)
+                archive.writestr(candidate, data)
+            if failures:
+                archive.writestr("erros.txt", "\\n".join(failures))
+        buffer.seek(0)
+        response = send_file(buffer, as_attachment=True, download_name="imagens_processadas.zip", mimetype="application/zip")
+    response.headers["X-Images-Processed"] = str(len(results))
+    response.headers["X-Images-Failed"] = str(len(failures))
+    return response
 
 
 @app.get("/api/library")
