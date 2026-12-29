@@ -10,6 +10,10 @@ import tempfile
 import uuid
 import re
 from io import BytesIO
+from functools import lru_cache
+import json
+from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
@@ -388,6 +392,44 @@ def home():
     return render_template("index.html")
 
 
+def _tag_text(tags, keys):
+    for key in keys:
+        try:
+            value = tags.get(key)
+            if value:
+                if isinstance(value, list):
+                    value = value[0]
+                return str(value)
+        except (AttributeError, TypeError, KeyError):
+            continue
+    return ""
+
+
+@lru_cache(maxsize=2048)
+def identify_local_audio(path_string: str, mtime: float):
+    from mutagen import File as AudioFile
+    path = Path(path_string)
+    title, artist, album = "", "", ""
+    try:
+        audio = AudioFile(path, easy=True)
+        if audio and audio.tags:
+            title = _tag_text(audio.tags, ("title",))
+            artist = _tag_text(audio.tags, ("artist", "albumartist"))
+            album = _tag_text(audio.tags, ("album",))
+    except Exception:
+        pass
+    stem = re.sub(r"\s*\[[A-Za-z0-9_-]{11}\]$", "", path.stem).replace("_", " ").strip()
+    if not title:
+        if " - " in stem:
+            guessed_artist, guessed_title = stem.split(" - ", 1)
+            artist = artist or guessed_artist.strip()
+            title = guessed_title.strip()
+        else:
+            title = stem
+    return {"title": title, "artist": artist, "album": album,
+            "identified": bool(album or artist)}
+
+
 @app.get("/api/library")
 def library_files():
     entries = []
@@ -400,7 +442,8 @@ def library_files():
                 continue
             relative = path.relative_to(DOWNLOADS).as_posix()
             stat = path.stat()
-            entries.append({"name": path.name, "platform": platform_dir.name,
+            metadata = identify_local_audio(str(path), stat.st_mtime) if path.suffix.lower() in {".mp3", ".m4a", ".opus", ".flac", ".wav"} else {"title": path.stem, "artist": "", "album": "", "identified": False}
+            entries.append({**metadata, "name": path.name, "platform": platform_dir.name,
                             "path": relative, "size": stat.st_size,
                             "modified": stat.st_mtime, "type": "audio" if path.suffix.lower() in {".mp3", ".m4a", ".opus", ".flac", ".wav"} else "video"})
     entries.sort(key=lambda item: item["modified"], reverse=True)
