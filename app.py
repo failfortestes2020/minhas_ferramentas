@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import shutil
 import subprocess
 import tempfile
@@ -216,7 +217,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             "progress_hooks": [hook],
             "postprocessor_hooks": [post_hook],
             "quiet": True, "no_warnings": True,
-            "retries": 3, "fragment_retries": 3, "socket_timeout": 20,
+            "retries": 5, "fragment_retries": 5, "concurrent_fragment_downloads": 4, "socket_timeout": 20,
             "max_filesize": 2 * 1024 * 1024 * 1024,
             "ignoreerrors": playlist_mode,
         }
@@ -230,16 +231,23 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
                             "merge_output_format": "mp4",
                             "postprocessors": [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}]})
         event("Iniciando transferência dos arquivos...", "downloading")
-        with YoutubeDL(options) as downloader:
-            if playlist_mode:
-                for item in items:
-                    event("Iniciando vídeo " + str(item["index"]) + ": " + item["title"])
-                    try:
-                        downloader.download(["https://www.youtube.com/watch?v=" + item["id"]])
-                    except Exception as exc:
+        if playlist_mode:
+            def download_one(item: dict) -> None:
+                event("Iniciando vídeo " + str(item["index"]) + ": " + item["title"])
+                try:
+                    with YoutubeDL(options.copy()) as worker:
+                        worker.download(["https://www.youtube.com/watch?v=" + item["id"]])
+                except Exception as exc:
+                    with lock:
                         item["status"] = "skipped"
-                        event("Falha em " + item["title"] + ": " + str(exc)[:180])
-            else:
+                    event("Falha em " + item["title"] + ": " + str(exc)[:180])
+
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                futures = [pool.submit(download_one, item) for item in items]
+                for future in as_completed(futures):
+                    future.result()
+        else:
+            with YoutubeDL(options) as downloader:
                 downloader.download([url])
         files = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl")))
         if not files:
@@ -354,6 +362,31 @@ def upload_too_large(error):
 @app.get("/")
 def home():
     return render_template("index.html")
+
+
+@app.get("/api/library")
+def library_files():
+    entries = []
+    extensions = {".mp3", ".mp4", ".m4a", ".webm", ".opus", ".flac", ".wav", ".mkv"}
+    for platform_dir in DOWNLOADS.iterdir():
+        if not platform_dir.is_dir():
+            continue
+        for path in platform_dir.rglob("*"):
+            if not path.is_file() or path.suffix.lower() not in extensions:
+                continue
+            relative = path.relative_to(DOWNLOADS).as_posix()
+            stat = path.stat()
+            entries.append({"name": path.name, "platform": platform_dir.name,
+                            "path": relative, "size": stat.st_size,
+                            "modified": stat.st_mtime, "type": "audio" if path.suffix.lower() in {".mp3", ".m4a", ".opus", ".flac", ".wav"} else "video"})
+    entries.sort(key=lambda item: item["modified"], reverse=True)
+    return jsonify(items=entries[:1000], total=len(entries))
+
+
+@app.get("/api/library/file/<path:filename>")
+def library_file(filename: str):
+    from flask import send_from_directory
+    return send_from_directory(DOWNLOADS, filename, conditional=True)
 
 
 @app.post("/api/download")
