@@ -113,7 +113,7 @@ def convert_audio():
         uploaded.save(source)
         result = subprocess.run(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source),
-             "-codec:a", "libmp3lame", "-b:a", "192k", str(target)],
+             "-codec:a", "libmp3lame", "-b:a", "320k", str(target)],
             capture_output=True, text=True, timeout=180, check=False,
         )
         if result.returncode != 0 or not target.exists():
