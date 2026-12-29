@@ -54,7 +54,37 @@ def playlist_link(url: str) -> bool:
     return bool(parse_qs(parsed.query).get("list")) or parsed.path.rstrip("/") == "/playlist"
 
 
-def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False) -> None:
+def inspect_playlist(url: str) -> dict:
+    mix = parse_qs(urlparse(url).query).get("list", [""])[0].startswith("RD")
+    with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
+                    "skip_download": True, "noplaylist": False, "socket_timeout": 20,
+                    "playlistend": 30 if mix else -1, "ignoreerrors": True}) as probe:
+        info = probe.extract_info(url, download=False)
+    if not info or info.get("_type") != "playlist":
+        raise ValueError("Não foi possível identificar a playlist.")
+    entries = []
+    for position, entry in enumerate(info.get("entries") or [], 1):
+        if entry and re.fullmatch(r"[A-Za-z0-9_-]{11}", str(entry.get("id") or "")):
+            entries.append({"index": position, "id": str(entry["id"]),
+                            "title": str(entry.get("title") or "Vídeo sem título")})
+    if not entries:
+        raise ValueError("Nenhum vídeo público encontrado na playlist.")
+    return {"title": str(info.get("title") or "Playlist sem nome"), "mix": mix, "items": entries}
+
+
+@app.post("/api/playlist/preview")
+def preview_playlist():
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url") or "").strip()
+    if not allowed_url(url, "youtube") or not playlist_link(url):
+        return jsonify(error="Informe um link válido de playlist do YouTube."), 400
+    try:
+        return jsonify(inspect_playlist(url))
+    except Exception as exc:
+        return jsonify(error=str(exc)[:350]), 400
+
+
+def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False, selected_ids: list[str] | None = None) -> None:
     folder = DOWNLOADS / platform / job_id
     folder.mkdir(parents=True, exist_ok=True)
     playlist_mode = platform == "youtube" and full_playlist
@@ -74,22 +104,15 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
     try:
         if playlist_mode:
             event("Consultando o YouTube e identificando os vídeos da playlist...", "scanning")
-            with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
-                            "skip_download": True, "noplaylist": False, "socket_timeout": 20,
-                            "playlistend": 30 if mix_mode else -1,
-                            "ignoreerrors": True}) as probe:
-                info = probe.extract_info(url, download=False)
-            if not info or info.get("_type") != "playlist":
-                raise RuntimeError("O YouTube não retornou uma playlist válida.")
+            info = inspect_playlist(url)
             playlist_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_",
                                    info.get("title") or "Playlist sem nome").strip(" .")[:110] or "Playlist"
             folder = folder / playlist_name
             folder.mkdir(parents=True, exist_ok=True)
-            for idx, entry in enumerate(info.get("entries") or [], 1):
-                if entry:
-                    items.append({"index": idx, "id": str(entry.get("id") or ""),
-                                  "title": str(entry.get("title") or "Vídeo sem título"),
-                                  "status": "pending", "progress": 0})
+            chosen = set(selected_ids) if selected_ids is not None else None
+            for entry in info["items"]:
+                if chosen is None or entry["id"] in chosen:
+                    items.append({**entry, "status": "pending", "progress": 0})
             if not items:
                 raise RuntimeError("A playlist não possui vídeos públicos disponíveis.")
             update_job(job_id, playlist_name=playlist_name, items=items, total=len(items),
@@ -142,10 +165,10 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             event("Arquivo processado: " + title)
 
         options = {
-            "outtmpl": str(folder / ("%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s" if playlist_mode else "%(title).150B [%(id)s].%(ext)s")),
+            "outtmpl": str(folder / "%(title).150B [%(id)s].%(ext)s"),
             "restrictfilenames": True,
-            "noplaylist": not playlist_mode,
-            "playlistend": 30 if mix_mode else -1,
+            "noplaylist": True,
+
             "nooverwrites": True,
             "progress_hooks": [hook],
             "postprocessor_hooks": [post_hook],
@@ -165,7 +188,16 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
                             "postprocessors": [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}]})
         event("Iniciando transferência dos arquivos...", "downloading")
         with YoutubeDL(options) as downloader:
-            downloader.download([url])
+            if playlist_mode:
+                for item in items:
+                    event("Iniciando vídeo " + str(item["index"]) + ": " + item["title"])
+                    try:
+                        downloader.download(["https://www.youtube.com/watch?v=" + item["id"]])
+                    except Exception as exc:
+                        item["status"] = "skipped"
+                        event("Falha em " + item["title"] + ": " + str(exc)[:180])
+            else:
+                downloader.download([url])
         files = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl")))
         if not files:
             raise RuntimeError("Nenhum arquivo final foi encontrado. Confira FFmpeg, acesso ao YouTube e mensagens acima.")
@@ -289,17 +321,20 @@ def create_download():
     quality = str(payload.get("quality", "1080"))
     platform = str(payload.get("platform", "")).lower()
     full_playlist = payload.get("full_playlist") is True
+    selected_ids = payload.get("selected_ids")
     if not allowed_url(url, platform):
         return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
     if output_format not in ("mp3", "mp4", "original") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
         return jsonify(error="Formato ou qualidade inválidos."), 400
     if full_playlist and (platform != "youtube" or not playlist_link(url)):
         return jsonify(error="Para baixar uma playlist, informe um link do YouTube com identificador de playlist."), 400
+    if selected_ids is not None and (not full_playlist or not isinstance(selected_ids, list) or not selected_ids or len(selected_ids) > 5000 or any(not isinstance(v, str) or not re.fullmatch(r"[A-Za-z0-9_-]{11}", v) for v in selected_ids)):
+        return jsonify(error="Seleção de vídeos inválida."), 400
     job_id = uuid.uuid4().hex
     update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": "", "events": [], "items": [], "activity": "Na fila", "total": 0, "completed": 0}
     with lock:
         jobs[job_id] = update_job_initial
-    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist), daemon=True).start()
+    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist, selected_ids), daemon=True).start()
     return jsonify(id=job_id), 202
 
 
