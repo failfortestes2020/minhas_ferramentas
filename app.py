@@ -59,68 +59,121 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
     folder.mkdir(parents=True, exist_ok=True)
     playlist_mode = platform == "youtube" and full_playlist
     playlist_name = ""
-    if playlist_mode:
-        try:
-            with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": True,
-                            "skip_download": True, "noplaylist": False,
-                            "socket_timeout": 20}) as probe:
+    items = []
+
+    def event(message: str, status: str | None = None) -> None:
+        with lock:
+            job = jobs[job_id]
+            job["events"].append({"time": __import__("datetime").datetime.now().strftime("%H:%M:%S"), "message": message})
+            job["events"] = job["events"][-120:]
+            if status:
+                job["status"] = status
+            job["activity"] = message
+
+    try:
+        if playlist_mode:
+            event("Consultando o YouTube e identificando os vídeos da playlist...", "scanning")
+            with YoutubeDL({"quiet": True, "no_warnings": True, "extract_flat": "in_playlist",
+                            "skip_download": True, "noplaylist": False, "socket_timeout": 20,
+                            "ignoreerrors": True}) as probe:
                 info = probe.extract_info(url, download=False)
             if not info or info.get("_type") != "playlist":
-                raise RuntimeError("O link não retornou uma playlist válida.")
+                raise RuntimeError("O YouTube não retornou uma playlist válida.")
             playlist_name = re.sub(r'[<>:"/\\|?*\\x00-\\x1f]', "_",
                                    info.get("title") or "Playlist sem nome").strip(" .")[:110] or "Playlist"
             folder = folder / playlist_name
             folder.mkdir(parents=True, exist_ok=True)
-            update_job(job_id, playlist_name=playlist_name)
-        except Exception as exc:
-            update_job(job_id, status="error", error="Não foi possível identificar a playlist: " + str(exc)[:300])
-            return
+            for idx, entry in enumerate(info.get("entries") or [], 1):
+                if entry:
+                    items.append({"index": idx, "id": str(entry.get("id") or ""),
+                                  "title": str(entry.get("title") or "Vídeo sem título"),
+                                  "status": "pending", "progress": 0})
+            if not items:
+                raise RuntimeError("A playlist não possui vídeos públicos disponíveis.")
+            update_job(job_id, playlist_name=playlist_name, items=items, total=len(items),
+                       completed=0, progress=0)
+            event(f"Playlist identificada: {playlist_name} ({len(items)} vídeos).")
+        else:
+            event("Preparando download individual...", "preparing")
 
-    def hook(data: dict) -> None:
-        if data.get("status") == "downloading":
-            downloaded = data.get("downloaded_bytes", 0)
+        def hook(data: dict) -> None:
+            info = data.get("info_dict") or {}
+            vid = str(info.get("id") or "")
+            title = str(info.get("title") or "Vídeo")
+            downloaded = data.get("downloaded_bytes") or 0
             total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
             percent = round(downloaded * 100 / total, 1) if total else None
-            update_job(job_id, status="downloading", progress=percent, speed=data.get("_speed_str", ""))
-        elif data.get("status") == "finished":
-            update_job(job_id, status="processing", progress=100)
+            with lock:
+                job = jobs[job_id]
+                if playlist_mode:
+                    item = next((x for x in items if x["id"] == vid), None)
+                    if item:
+                        item["status"] = "processing" if data.get("status") == "finished" else "downloading"
+                        item["progress"] = 100 if data.get("status") == "finished" else percent
+                        job["current_title"] = item["title"]
+                    done = sum(x["status"] == "complete" for x in items)
+                    job["progress"] = round((done + (percent or 0) / 100) * 100 / len(items), 1)
+                else:
+                    job["progress"] = percent
+                    job["current_title"] = title
+                job["speed"] = data.get("_speed_str", "")
+                job["status"] = "processing" if data.get("status") == "finished" else "downloading"
+                job["activity"] = ("Convertendo/processando: " if data.get("status") == "finished" else "Baixando: ") + title
+            if data.get("status") == "finished":
+                event("Download recebido; iniciando processamento: " + title)
 
-    height = int(quality)
-    options = {
-        "outtmpl": str(folder / ("%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s" if playlist_mode else "%(title).150B [%(id)s].%(ext)s")),
-        "restrictfilenames": True,
-        "noplaylist": not playlist_mode,
-        "nooverwrites": True,
-        "progress_hooks": [hook],
-        "quiet": True,
-        "no_warnings": True,
-        "retries": 3,
-        "fragment_retries": 3,
-        "socket_timeout": 20,
-        "max_filesize": 2 * 1024 * 1024 * 1024,
-        "ignoreerrors": playlist_mode,
-    }
-    if output_format in ("mp3", "original"):
-        options.update({"format": "bestaudio/best"})
-        if output_format == "mp3":
-            options["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}]
-    else:
-        options.update({
-            "format": f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
-            "merge_output_format": "mp4",
-            "postprocessors": [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}],
-        })
+        def post_hook(data: dict) -> None:
+            if data.get("status") != "finished":
+                return
+            info = data.get("info_dict") or {}
+            vid = str(info.get("id") or "")
+            title = str(info.get("title") or "Vídeo")
+            with lock:
+                for item in items:
+                    if item["id"] == vid:
+                        item["status"] = "complete"
+                        item["progress"] = 100
+                        break
+                jobs[job_id]["completed"] = sum(x["status"] == "complete" for x in items)
+            event("Arquivo processado: " + title)
 
-    try:
-        update_job(job_id, status="downloading")
+        options = {
+            "outtmpl": str(folder / ("%(playlist_index)03d - %(title).150B [%(id)s].%(ext)s" if playlist_mode else "%(title).150B [%(id)s].%(ext)s")),
+            "restrictfilenames": True,
+            "noplaylist": not playlist_mode,
+            "nooverwrites": True,
+            "progress_hooks": [hook],
+            "postprocessor_hooks": [post_hook],
+            "quiet": True, "no_warnings": True,
+            "retries": 3, "fragment_retries": 3, "socket_timeout": 20,
+            "max_filesize": 2 * 1024 * 1024 * 1024,
+            "ignoreerrors": playlist_mode,
+        }
+        if output_format in ("mp3", "original"):
+            options["format"] = "bestaudio/best"
+            if output_format == "mp3":
+                options["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "320"}]
+        else:
+            height = int(quality)
+            options.update({"format": f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
+                            "merge_output_format": "mp4",
+                            "postprocessors": [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}]})
+        event("Iniciando transferência dos arquivos...", "downloading")
         with YoutubeDL(options) as downloader:
             downloader.download([url])
-        files = [p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
+        files = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl")))
         if not files:
-            raise RuntimeError("O download terminou, mas nenhum arquivo final foi encontrado.")
-        update_job(job_id, status="complete", progress=100, files=sorted(files), playlist_name=playlist_name)
+            raise RuntimeError("Nenhum arquivo final foi encontrado. Confira FFmpeg, acesso ao YouTube e mensagens acima.")
+        if playlist_mode:
+            for item in items:
+                if item["status"] != "complete":
+                    item["status"] = "skipped"
+            update_job(job_id, completed=len(files))
+        event(f"Concluído: {len(files)} arquivo(s) salvo(s).", "complete")
+        update_job(job_id, progress=100, files=files, playlist_name=playlist_name)
     except Exception as exc:
-        update_job(job_id, status="error", error=str(exc)[:400])
+        event("Erro: " + str(exc)[:350], "error")
+        update_job(job_id, error=str(exc)[:400])
 
 
 @app.post("/api/audio/convert")
@@ -238,7 +291,7 @@ def create_download():
     if full_playlist and (platform != "youtube" or not playlist_link(url)):
         return jsonify(error="Para baixar uma playlist, informe um link do YouTube com identificador de playlist."), 400
     job_id = uuid.uuid4().hex
-    update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": ""}
+    update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": "", "events": [], "items": [], "activity": "Na fila", "total": 0, "completed": 0}
     with lock:
         jobs[job_id] = update_job_initial
     threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform, full_playlist), daemon=True).start()
