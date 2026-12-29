@@ -152,6 +152,44 @@ def audio_from_video():
                          download_name="audio-extraido.mp3")
 
 
+@app.post("/api/video/trim")
+def trim_video():
+    """Export a selected video interval, preserving video and audio."""
+    if shutil.which("ffmpeg") is None:
+        return jsonify(error="FFmpeg não encontrado no PATH."), 503
+    uploaded = request.files.get("video")
+    if not uploaded or not uploaded.filename:
+        return jsonify(error="Selecione um vídeo."), 400
+    extension = Path(uploaded.filename).suffix.lower()
+    if extension not in {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"}:
+        return jsonify(error="Formato de vídeo não suportado."), 400
+    try:
+        start, end = float(request.form["start"]), float(request.form["end"])
+    except (ValueError, KeyError):
+        return jsonify(error="Informe início e fim válidos."), 400
+    if not (0 <= start < end and end - start <= 7200):
+        return jsonify(error="Intervalo inválido ou maior que duas horas."), 400
+    with tempfile.TemporaryDirectory(prefix="minhas-video-trim-") as folder:
+        source = Path(folder) / ("input" + extension)
+        target = Path(folder) / "video-cortado.mp4"
+        uploaded.save(source)
+        try:
+            result = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                 "-ss", f"{start:.3f}", "-i", str(source), "-t", f"{end-start:.3f}",
+                 "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast",
+                 "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                 "-movflags", "+faststart", str(target)],
+                capture_output=True, text=True, timeout=600, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return jsonify(error="O corte excedeu o tempo limite de 10 minutos."), 504
+        if result.returncode != 0 or not target.exists():
+            return jsonify(error=(result.stderr or "Não foi possível cortar o vídeo.")[-400:]), 400
+        return send_file(BytesIO(target.read_bytes()), mimetype="video/mp4",
+                         as_attachment=True, download_name="video-cortado.mp4")
+
+
 @app.errorhandler(413)
 def upload_too_large(error):
     return jsonify(error="Arquivo muito grande. O limite atual é 150 MB."), 413
