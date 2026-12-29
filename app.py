@@ -121,6 +121,36 @@ def convert_audio():
         return send_file(target, mimetype="audio/mpeg", as_attachment=True, download_name="audio-editado.mp3")
 
 
+@app.post("/api/audio/from-video")
+def audio_from_video():
+    """Extract audio from an uploaded local video as 320 kbps MP3."""
+    if shutil.which("ffmpeg") is None:
+        return jsonify(error="FFmpeg não encontrado no PATH."), 503
+    uploaded = request.files.get("video")
+    if not uploaded or not uploaded.filename:
+        return jsonify(error="Selecione um arquivo de vídeo."), 400
+    extension = Path(uploaded.filename).suffix.lower()
+    if extension not in {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"}:
+        return jsonify(error="Formato de vídeo não suportado."), 400
+    with tempfile.TemporaryDirectory(prefix="minhas-video-") as folder:
+        source = Path(folder) / ("video" + extension)
+        target = Path(folder) / "audio-extraido.mp3"
+        uploaded.save(source)
+        try:
+            result = subprocess.run(
+                ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                 "-i", str(source), "-vn", "-map", "0:a:0", "-codec:a", "libmp3lame",
+                 "-b:a", "320k", str(target)],
+                capture_output=True, text=True, timeout=300, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return jsonify(error="A conversão ultrapassou o tempo limite de 5 minutos."), 504
+        if result.returncode != 0 or not target.exists():
+            return jsonify(error=(result.stderr or "Não foi possível extrair o áudio.")[-350:]), 400
+        return send_file(target, mimetype="audio/mpeg", as_attachment=True,
+                         download_name="audio-extraido.mp3")
+
+
 @app.get("/")
 def home():
     return render_template("index.html")
