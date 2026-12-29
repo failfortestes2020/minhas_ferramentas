@@ -136,8 +136,9 @@ def preview_playlist():
 
 
 def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str, full_playlist: bool = False, selected_ids: list[str] | None = None, capture_token: str | None = None) -> None:
-    folder = DOWNLOADS / platform / job_id
+    folder = DOWNLOADS / platform / (job_id if platform == "youtube" else "")
     folder.mkdir(parents=True, exist_ok=True)
+    previous_files = {p.name: (p.stat().st_mtime_ns, p.stat().st_size) for p in folder.iterdir() if p.is_file()} if platform != "youtube" else {}
     playlist_mode = platform == "youtube" and full_playlist
     mix_mode = playlist_mode and (parse_qs(urlparse(url).query).get("list", [""])[0].startswith("RD"))
     playlist_name = ""
@@ -274,7 +275,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         else:
             with YoutubeDL(options) as downloader:
                 downloader.download([url])
-        files = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl")))
+        files = sorted(p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl")) and (platform == "youtube" or previous_files.get(p.name) != (p.stat().st_mtime_ns, p.stat().st_size)))
         if not files:
             raise RuntimeError("Nenhum arquivo final foi encontrado. Confira FFmpeg, acesso ao YouTube e mensagens acima.")
         if playlist_mode:
@@ -627,8 +628,8 @@ def open_download_folder(job_id: str):
             return jsonify(error="A pasta estará disponível após o download."), 409
     if platform not in PLATFORM_HOSTS:
         return jsonify(error="Plataforma inválida."), 400
-    base = (DOWNLOADS / platform / job_id).resolve()
-    folder = (base / playlist_name).resolve() if playlist_name else base
+    base = (DOWNLOADS / platform / job_id).resolve() if platform == "youtube" else (DOWNLOADS / platform).resolve()
+    folder = (base / playlist_name).resolve() if playlist_name and platform == "youtube" else base
     if not folder.is_relative_to(base) or not folder.is_dir():
         return jsonify(error="Pasta não encontrada."), 404
     try:
