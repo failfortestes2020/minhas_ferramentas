@@ -1,7 +1,6 @@
 """Minhas Ferramentas - servidor local de downloads."""
 from __future__ import annotations
 
-import re
 import threading
 import uuid
 from pathlib import Path
@@ -16,7 +15,7 @@ DOWNLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 jobs: dict[str, dict] = {}
 lock = threading.Lock()
-ALLOWED_HOSTS = {
+PLATFORM_HOSTS = {\n    "youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"},\n    "tiktok": {"tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"},\n    "twitter": {"twitter.com", "www.twitter.com", "mobile.twitter.com", "x.com", "www.x.com", "mobile.x.com"},\n    "instagram": {"instagram.com", "www.instagram.com", "m.instagram.com"},\n}\nALLOWED_HOSTS = {
     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
     "youtu.be", "www.youtu.be", "tiktok.com", "www.tiktok.com",
     "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com",
@@ -25,10 +24,10 @@ ALLOWED_HOSTS = {
 }
 
 
-def allowed_url(value: str) -> bool:
+def allowed_url(value: str, platform: str) -> bool:
     try:
         parsed = urlparse(value.strip())
-        return parsed.scheme in ("http", "https") and parsed.hostname in ALLOWED_HOSTS and bool(parsed.path.strip("/"))
+        return parsed.scheme in ("http", "https") and parsed.hostname in PLATFORM_HOSTS.get(platform, set()) and bool(parsed.path.strip("/"))
     except ValueError:
         return False
 
@@ -38,8 +37,8 @@ def update_job(job_id: str, **changes: object) -> None:
         jobs[job_id].update(changes)
 
 
-def run_download(job_id: str, url: str, output_format: str, quality: str) -> None:
-    folder = DOWNLOADS / job_id
+def run_download(job_id: str, url: str, output_format: str, quality: str, platform: str) -> None:
+    folder = DOWNLOADS / platform / job_id
     folder.mkdir(parents=True, exist_ok=True)
 
     def hook(data: dict) -> None:
@@ -100,16 +99,16 @@ def create_download():
     payload = request.get_json(silent=True) or {}
     url = str(payload.get("url", "")).strip()
     output_format = str(payload.get("format", "mp4")).lower()
-    quality = str(payload.get("quality", "1080"))
-    if not allowed_url(url):
-        return jsonify(error="Informe uma URL pública válida do YouTube, TikTok ou X/Twitter."), 400
+    quality = str(payload.get("quality", "1080"))\n    platform = str(payload.get("platform", "")).lower()
+    if not allowed_url(url, platform):
+        return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
     if output_format not in ("mp3", "mp4") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
         return jsonify(error="Formato ou qualidade inválidos."), 400
     job_id = uuid.uuid4().hex
-    update_job_initial = {"id": job_id, "status": "queued", "progress": 0, "files": [], "error": ""}
+    update_job_initial = {"id": job_id, "platform": platform, "status": "queued", "progress": 0, "files": [], "error": ""}
     with lock:
         jobs[job_id] = update_job_initial
-    threading.Thread(target=run_download, args=(job_id, url, output_format, quality), daemon=True).start()
+    threading.Thread(target=run_download, args=(job_id, url, output_format, quality, platform), daemon=True).start()
     return jsonify(id=job_id), 202
 
 
