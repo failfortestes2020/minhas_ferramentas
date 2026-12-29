@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Minhas Ferramentas - Capturar Mix",
+  "version": "1.0.0",
+  "description": "Captura a playlist exibida na aba do YouTube e envia ao aplicativo local.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8766/*",
+    "http://localhost:8766/*"
+  ],
+  "action": {
+    "default_title": "Capturar Mix do YouTube",
+    "default_popup": "popup.html"
+  }
+}
