@@ -1,0 +1,125 @@
+"""Minhas Ferramentas - servidor local de downloads."""
+from __future__ import annotations
+
+import re
+import threading
+import uuid
+from pathlib import Path
+from urllib.parse import urlparse
+
+from flask import Flask, jsonify, render_template, request
+from yt_dlp import YoutubeDL
+
+ROOT = Path(__file__).resolve().parent
+DOWNLOADS = ROOT / "downloads"
+DOWNLOADS.mkdir(exist_ok=True)
+app = Flask(__name__)
+jobs: dict[str, dict] = {}
+lock = threading.Lock()
+ALLOWED_HOSTS = {
+    "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+    "youtu.be", "www.youtu.be", "tiktok.com", "www.tiktok.com",
+    "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com",
+    "twitter.com", "www.twitter.com", "mobile.twitter.com",
+    "x.com", "www.x.com", "mobile.x.com",
+}
+
+
+def allowed_url(value: str) -> bool:
+    try:
+        parsed = urlparse(value.strip())
+        return parsed.scheme in ("http", "https") and parsed.hostname in ALLOWED_HOSTS and bool(parsed.path.strip("/"))
+    except ValueError:
+        return False
+
+
+def update_job(job_id: str, **changes: object) -> None:
+    with lock:
+        jobs[job_id].update(changes)
+
+
+def run_download(job_id: str, url: str, output_format: str, quality: str) -> None:
+    folder = DOWNLOADS / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+
+    def hook(data: dict) -> None:
+        if data.get("status") == "downloading":
+            downloaded = data.get("downloaded_bytes", 0)
+            total = data.get("total_bytes") or data.get("total_bytes_estimate") or 0
+            percent = round(downloaded * 100 / total, 1) if total else None
+            update_job(job_id, status="downloading", progress=percent, speed=data.get("_speed_str", ""))
+        elif data.get("status") == "finished":
+            update_job(job_id, status="processing", progress=100)
+
+    height = int(quality)
+    options = {
+        "outtmpl": str(folder / "%(title).150B [%(id)s].%(ext)s"),
+        "restrictfilenames": True,
+        "noplaylist": True,
+        "nooverwrites": True,
+        "progress_hooks": [hook],
+        "quiet": True,
+        "no_warnings": True,
+        "retries": 3,
+        "fragment_retries": 3,
+        "socket_timeout": 20,
+        "max_filesize": 2 * 1024 * 1024 * 1024,
+        "ignoreerrors": False,
+    }
+    if output_format == "mp3":
+        options.update({
+            "format": "bestaudio/best",
+            "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}],
+        })
+    else:
+        options.update({
+            "format": f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best",
+            "merge_output_format": "mp4",
+            "postprocessors": [{"key": "FFmpegVideoConvertor", "preferedformat": "mp4"}],
+        })
+
+    try:
+        update_job(job_id, status="downloading")
+        with YoutubeDL(options) as downloader:
+            downloader.download([url])
+        files = [p.name for p in folder.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
+        if not files:
+            raise RuntimeError("O download terminou, mas nenhum arquivo final foi encontrado.")
+        update_job(job_id, status="complete", progress=100, files=files)
+    except Exception as exc:
+        update_job(job_id, status="error", error=str(exc)[:400])
+
+
+@app.get("/")
+def home():
+    return render_template("index.html")
+
+
+@app.post("/api/download")
+def create_download():
+    payload = request.get_json(silent=True) or {}
+    url = str(payload.get("url", "")).strip()
+    output_format = str(payload.get("format", "mp4")).lower()
+    quality = str(payload.get("quality", "1080"))
+    if not allowed_url(url):
+        return jsonify(error="Informe uma URL pública válida do YouTube, TikTok ou X/Twitter."), 400
+    if output_format not in ("mp3", "mp4") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
+        return jsonify(error="Formato ou qualidade inválidos."), 400
+    job_id = uuid.uuid4().hex
+    update_job_initial = {"id": job_id, "status": "queued", "progress": 0, "files": [], "error": ""}
+    with lock:
+        jobs[job_id] = update_job_initial
+    threading.Thread(target=run_download, args=(job_id, url, output_format, quality), daemon=True).start()
+    return jsonify(id=job_id), 202
+
+
+@app.get("/api/download/<job_id>")
+def download_status(job_id: str):
+    with lock:
+        job = jobs.get(job_id)
+        return (jsonify(dict(job)), 200) if job else (jsonify(error="Tarefa não encontrada."), 404)
+
+
+if __name__ == "__main__":
+    print("Minhas Ferramentas: http://127.0.0.1:8766")
+    app.run(host="127.0.0.1", port=8766, debug=False, threaded=True)
