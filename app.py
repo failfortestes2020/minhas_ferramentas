@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
 import shutil
 import subprocess
 import tempfile
@@ -163,7 +164,7 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
                        completed=0, progress=0)
             event(f"Playlist identificada: {playlist_name} ({len(items)} vídeos).")
             if mix_mode and not captured:
-                event("Mix automático consultado via yt-dlp: primeiros 30 itens. Para obter a lista do navegador, use Reconhecer Mix pelo navegador.")
+                event("Mix automático: a consulta pelo yt-dlp considera os primeiros 30 itens.")
         else:
             event("Preparando download individual...", "preparing")
 
@@ -217,9 +218,9 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
             "progress_hooks": [hook],
             "postprocessor_hooks": [post_hook],
             "quiet": True, "no_warnings": True,
-            "retries": 5, "fragment_retries": 5, "concurrent_fragment_downloads": 4, "socket_timeout": 20,
+            "retries": 5, "fragment_retries": 5, "concurrent_fragment_downloads": 1, "socket_timeout": 25,
             "max_filesize": 2 * 1024 * 1024 * 1024,
-            "ignoreerrors": playlist_mode,
+            "ignoreerrors": False,
         }
         if output_format in ("mp3", "original"):
             options["format"] = "bestaudio/best"
@@ -234,15 +235,24 @@ def run_download(job_id: str, url: str, output_format: str, quality: str, platfo
         if playlist_mode:
             def download_one(item: dict) -> None:
                 event("Iniciando vídeo " + str(item["index"]) + ": " + item["title"])
-                try:
-                    with YoutubeDL(options.copy()) as worker:
-                        worker.download(["https://www.youtube.com/watch?v=" + item["id"]])
-                except Exception as exc:
-                    with lock:
-                        item["status"] = "skipped"
-                    event("Falha em " + item["title"] + ": " + str(exc)[:180])
+                for attempt in range(2):
+                    try:
+                        with YoutubeDL(options.copy()) as worker:
+                            result = worker.download(["https://www.youtube.com/watch?v=" + item["id"]])
+                        if result != 0:
+                            raise RuntimeError("O yt-dlp não conseguiu concluir o arquivo.")
+                        return
+                    except Exception as exc:
+                        if attempt == 0:
+                            event("Falha ao baixar " + item["title"] + "; aguardando para tentar novamente.")
+                            time.sleep(8)
+                        else:
+                            with lock:
+                                item["status"] = "skipped"
+                            event("Falha definitiva em " + item["title"] + ": " + str(exc)[:180])
 
-            with ThreadPoolExecutor(max_workers=3) as pool:
+            # Conservative concurrency avoids stressing YouTube's media endpoints.
+            with ThreadPoolExecutor(max_workers=2) as pool:
                 futures = [pool.submit(download_one, item) for item in items]
                 for future in as_completed(futures):
                     future.result()
