@@ -15,7 +15,13 @@ DOWNLOADS.mkdir(exist_ok=True)
 app = Flask(__name__)
 jobs: dict[str, dict] = {}
 lock = threading.Lock()
-PLATFORM_HOSTS = {\n    "youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"},\n    "tiktok": {"tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"},\n    "twitter": {"twitter.com", "www.twitter.com", "mobile.twitter.com", "x.com", "www.x.com", "mobile.x.com"},\n    "instagram": {"instagram.com", "www.instagram.com", "m.instagram.com"},\n}\nALLOWED_HOSTS = {
+PLATFORM_HOSTS = {
+    "youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"},
+    "tiktok": {"tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"},
+    "twitter": {"twitter.com", "www.twitter.com", "mobile.twitter.com", "x.com", "www.x.com", "mobile.x.com"},
+    "instagram": {"instagram.com", "www.instagram.com", "m.instagram.com"},
+}
+ALLOWED_HOSTS = {
     "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
     "youtu.be", "www.youtu.be", "tiktok.com", "www.tiktok.com",
     "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com",
@@ -99,7 +105,8 @@ def create_download():
     payload = request.get_json(silent=True) or {}
     url = str(payload.get("url", "")).strip()
     output_format = str(payload.get("format", "mp4")).lower()
-    quality = str(payload.get("quality", "1080"))\n    platform = str(payload.get("platform", "")).lower()
+    quality = str(payload.get("quality", "1080"))
+    platform = str(payload.get("platform", "")).lower()
     if not allowed_url(url, platform):
         return jsonify(error="Informe uma URL pública da rede selecionada (YouTube, TikTok, Instagram ou X/Twitter)."), 400
     if output_format not in ("mp3", "mp4") or quality not in ("360", "480", "720", "1080", "1440", "2160"):
