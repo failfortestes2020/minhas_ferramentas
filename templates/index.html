@@ -19,6 +19,13 @@ main{max-width:1120px;width:100%;padding:64px 40px;margin:0 auto}.eyebrow{color:
 <section id="downloader" hidden><button class="back" id="back" type="button">← Voltar às plataformas</button><div class="eyebrow" id="platform-kicker">Download</div><h1 id="platform-title"></h1><p id="platform-desc"></p><div class="panel"><form id="form"><label for="url">Link da publicação</label><input id="url" class="field" type="url" required><div class="options"><div><label for="format">Formato</label><select id="format" class="field"><option value="mp4">MP4 · Vídeo</option><option value="mp3">MP3 · Áudio</option></select></div><div><label for="quality">Qualidade máxima</label><select id="quality" class="field"><option value="360">360p</option><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">2160p · 4K</option></select></div></div><button class="primary" id="submit" type="submit">Iniciar download</button></form><div id="status" class="status" role="status" aria-live="polite"><strong id="status-text"></strong><div class="track"><div class="bar" id="bar"></div></div><div class="small" id="detail"></div><div id="files"></div></div></div><footer>Os arquivos ficam em downloads/[plataforma]/[tarefa]/ no seu computador. Use apenas links públicos e conteúdo que você tem direito de salvar. Algumas publicações podem exigir autenticação.</footer></section>
 <section id="audio-editor" hidden>
 <div class="eyebrow">Ferramentas / MP3</div><h1>Estúdio de áudio</h1><p>Importe faixas, recorte trechos, divida, reordene e junte tudo em uma única janela. Exporte WAV ou MP3.</p>
+<div class="panel video-converter">
+<h2>Converter vídeo para MP3</h2><p>Selecione um vídeo do computador e extraia o áudio em MP3 a 320 kbps. Depois escolha salvar ou continuar a edição nesta mesma tela.</p>
+<label for="video-input">Arquivo de vídeo</label><input class="field" id="video-input" type="file" accept=".mp4,.mkv,.mov,.webm,.avi,.m4v,video/*">
+<div class="editor-toolbar"><button class="primary" id="video-convert" type="button">Converter para MP3</button></div>
+<div class="small" id="video-message" role="status" aria-live="polite">Formatos: MP4, MKV, MOV, WebM, AVI e M4V. Limite de upload: 150 MB.</div>
+<div id="video-result" hidden><div class="editor-toolbar"><button class="tool" id="video-save" type="button">↓ Exportar MP3</button><button class="primary" id="video-edit" type="button">✂ Prosseguir para edição</button></div></div>
+</div>
 <div class="panel">
 <div class="editor-toolbar"><label class="primary upload" for="audio-files">＋ Importar áudios</label><input type="file" id="audio-files" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden><button class="tool" id="audio-play" type="button">▶ Ouvir montagem</button><button class="tool" id="audio-stop" type="button">■ Parar</button><button class="tool danger" id="audio-clear" type="button">Limpar</button></div>
 <div class="small" id="audio-summary">Nenhum áudio carregado.</div>
@@ -134,5 +141,40 @@ el('audio-export').onclick=async()=>{
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='montagem.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);audioMessage('Exportação concluída: montagem.'+ext)
  }catch(err){audioMessage('Erro: '+err.message)}finally{button.disabled=false}
 };
+let extractedVideoAudio=null;
+el('video-input').addEventListener('change',()=>{extractedVideoAudio=null;el('video-result').hidden=true;el('video-message').textContent='Pronto para converter.'});
+el('video-convert').addEventListener('click',async()=>{
+ const file=el('video-input').files[0],button=el('video-convert');
+ if(!file){el('video-message').textContent='Selecione um vídeo primeiro.';return}
+ if(file.size>150*1024*1024){el('video-message').textContent='O arquivo ultrapassa 150 MB.';return}
+ button.disabled=true;el('video-result').hidden=true;extractedVideoAudio=null;
+ el('video-message').textContent='Extraindo áudio do vídeo... Aguarde a conversão.';
+ try{
+  const form=new FormData();form.append('video',file);
+  const response=await fetch('/api/audio/from-video',{method:'POST',body:form});
+  if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'Não foi possível converter o vídeo.')}
+  const blob=await response.blob();extractedVideoAudio={blob,name:file.name.replace(/\.[^.]+$/,'')+'-audio.mp3'};
+  el('video-result').hidden=false;el('video-message').textContent='MP3 pronto ('+(blob.size/1048576).toFixed(1)+' MB). Escolha exportar ou prosseguir para edição.';
+ }catch(err){el('video-message').textContent='Erro: '+err.message}finally{button.disabled=false}
+});
+el('video-save').addEventListener('click',()=>{
+ if(!extractedVideoAudio)return;
+ const url=URL.createObjectURL(extractedVideoAudio.blob),a=document.createElement('a');
+ a.href=url;a.download=extractedVideoAudio.name;document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+ el('video-message').textContent='Exportação iniciada. Você também pode prosseguir para edição.';
+});
+el('video-edit').addEventListener('click',async()=>{
+ if(!extractedVideoAudio)return;
+ const button=el('video-edit');button.disabled=true;el('video-message').textContent='Carregando áudio no editor...';
+ try{
+  const bytes=await extractedVideoAudio.blob.arrayBuffer(),buffer=await getCtx().decodeAudioData(bytes);
+  audioState.clips.push({name:extractedVideoAudio.name,buffer,start:0,end:buffer.duration});
+  audioState.selected=audioState.clips.length-1;renderClips();
+  el('video-message').textContent='Áudio adicionado à montagem. Edite-o abaixo.';
+  el('audio-inspector').scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(err){el('video-message').textContent='Não foi possível abrir o áudio: '+err.message}
+ finally{button.disabled=false}
+});
 renderClips();
 </script></body></html>
