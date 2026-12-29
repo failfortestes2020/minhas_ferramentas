@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import threading
+import os
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import time
 import shutil
@@ -611,6 +613,34 @@ def retry_failed_downloads(job_id: str):
                           "activity": "Repetindo arquivos que falharam", "total": 0, "completed": 0}
     threading.Thread(target=run_download, args=(retry_id, url, output_format, quality, platform, True, ids, capture_token), daemon=True).start()
     return jsonify(id=retry_id), 202
+
+
+@app.post("/api/download/<job_id>/open-folder")
+def open_download_folder(job_id: str):
+    with lock:
+        job = jobs.get(job_id)
+        if not job:
+            return jsonify(error="Download não encontrado."), 404
+        platform = job.get("platform", "")
+        playlist_name = job.get("playlist_name", "")
+        if job.get("status") not in ("complete", "partial") or not job.get("files"):
+            return jsonify(error="A pasta estará disponível após o download."), 409
+    if platform not in PLATFORM_HOSTS:
+        return jsonify(error="Plataforma inválida."), 400
+    base = (DOWNLOADS / platform / job_id).resolve()
+    folder = (base / playlist_name).resolve() if playlist_name else base
+    if not folder.is_relative_to(base) or not folder.is_dir():
+        return jsonify(error="Pasta não encontrada."), 404
+    try:
+        if sys.platform == "win32":
+            os.startfile(str(folder))
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(folder)])
+        else:
+            subprocess.Popen(["xdg-open", str(folder)])
+    except (OSError, RuntimeError) as exc:
+        return jsonify(error="Não foi possível abrir a pasta: " + str(exc)[:150]), 500
+    return jsonify(ok=True)
 
 
 @app.get("/api/download/<job_id>")
